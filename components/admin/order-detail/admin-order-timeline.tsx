@@ -1,4 +1,6 @@
-import type { AdminOrderDetailSectionError, AdminOrderDetailTimelineEvent } from "@/lib/application/admin/admin-order-detail.types";
+import type {AdminOrderDetailSectionError} from '@/lib/domain/admin';
+import type {AdminOrderDetailTimelineEvent} from '@/src/interface/admin';
+import {formatNewZealandDateTime} from '@/src/interface/format';
 import { AdminOrderSectionError } from "./admin-order-section-error";
 
 export function AdminOrderTimeline({ events, errors }: { events: AdminOrderDetailTimelineEvent[]; errors: AdminOrderDetailSectionError[] }) {
@@ -18,7 +20,7 @@ export function AdminOrderTimeline({ events, errors }: { events: AdminOrderDetai
               </div>
               <div className="text-left sm:text-right">
                 <p className="text-xs font-black uppercase tracking-[0.12em] text-steel">{event.category}</p>
-                <p className="mt-1 text-xs font-bold text-steel">{formatDate(event.timestamp)}</p>
+                <p className="mt-1 text-xs font-bold text-steel">{formatNewZealandDateTime(event.timestamp)}</p>
               </div>
             </div>
           </article>
@@ -29,6 +31,3 @@ export function AdminOrderTimeline({ events, errors }: { events: AdminOrderDetai
   );
 }
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleString("en-NZ");
-}

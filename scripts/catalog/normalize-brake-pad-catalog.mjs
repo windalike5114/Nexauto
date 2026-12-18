@@ -4,6 +4,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+import { formatInterchangeTitle } from "./product-title.mjs";
 
 const SOURCE_CODE = "BRAKE_PAD_CATALOG_NORMALIZATION_2026_10_24";
 const DATA_SOURCE_CODE = "TOPSTAR_BENDIX_BRAKE_PAD_CATALOG_V1";
@@ -43,7 +44,7 @@ export function prepareBrakePadNormalization(catalog, variantBySku, dataSourceId
       productNames.push({
         product_id: variant.product_id,
         sku,
-        name: canonicalBrakePadName({ sku, position: axlePosition })
+        name: canonicalBrakePadName(row)
       });
 
       specifications.push({
@@ -142,9 +143,8 @@ export function normalizeAxlePosition(value) {
 export function canonicalBrakePadName(row) {
   const sku = clean(row?.sku).toUpperCase();
   if (!/^NBP\d+$/.test(sku)) throw new Error(`Invalid NexAuto brake-pad SKU: ${row?.sku}`);
-  const position = normalizeAxlePosition(row?.position);
-  const positionLabel = position === "front" ? "Front" : "Rear";
-  return `NexAuto ${positionLabel} Brake Pad Set - ${sku}`;
+  const reference = normalizeBendixReference(row?.supplierRef);
+  return formatInterchangeTitle(sku, row?.title, [reference]);
 }
 
 function identifierRow({ variantId, dataSourceId, type, brand, value, sku, equivalentValue, equivalentBrand, capabilities }) {

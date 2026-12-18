@@ -1,50 +1,69 @@
+import {ChevronDown} from "lucide-react";
 import { ProductVehicleFitment } from '@/components/product-vehicle-fitment';
 import { OilFilterProductGallery } from "@/components/oil-filter-product-gallery";
 import { OilFilterPurchase } from "@/components/oil-filter-purchase";
-import { formatMoney } from "@/lib/catalog";
+import {CampaignProductPrice,CampaignBadge} from '@/components/campaign';
 import type { OilFilterDetail } from "@/lib/oil-filter";
-import { getProductFitmentStatusForVehicle, type ProductVehicleFitmentStatus } from "@/lib/queries/vehicle-product-fitment";
-import { readStoredVehicleContext } from "@/lib/server/vehicle-context";
+import type { ProductVehicleView } from '@/src/interface/product-detail';
+import { productStructuredData } from '@/src/interface/seo';
+import { SeoStructuredData } from './seo-structured-data';
+import {productCrossReferences} from '@/src/domain/catalogue';
+import {ProductCrossReferences} from './product-cross-references';
+import { MarketingEventTracker } from './marketing';
+import { marketingProduct } from '@/src/domain/marketing';
+import { catalogueDisplayTitle } from '@/src/interface/catalogue';
 
-export async function OilFilterProductView({ detail }: { detail: OilFilterDetail }) {
-  const vehicle = await readStoredVehicleContext();
-  let vehicleFitmentStatus: ProductVehicleFitmentStatus | "not-selected" = "not-selected";
-  if (vehicle) {
-    try {
-      vehicleFitmentStatus = await getProductFitmentStatusForVehicle(detail.partNumber, {
-        makeId: vehicle.makeId,
-        modelId: vehicle.modelId,
-        year: Number(vehicle.year),
-        applicationId: vehicle.applicationId,
-        applicationIds: vehicle.applicationIds,
-        variantGroup: vehicle.variantGroup
-      });
-    } catch {
-      vehicleFitmentStatus = "unavailable";
-    }
-  }
-  const titleParts = splitOilFilterTitle(detail.title);
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
+type ProductViewProps = { detail: OilFilterDetail; context: ProductVehicleView };
+
+export function OilFilterProductView({ detail,context }: ProductViewProps) {
+  return <main>
+    <MarketingEventTracker event={marketingProduct(detail.partNumber,detail.variant.price)}/>
+    <OilFilterStructuredData detail={detail} />
+    <OilFilterOverview detail={detail} context={context} />
+    <OilFilterSpecifications detail={detail} />
+  </main>;
+}
+
+function OilFilterStructuredData({detail}:{detail:OilFilterDetail}) {
+  const jsonLd = productStructuredData({
     name: detail.title,
     sku: detail.partNumber,
     category: "Oil Filters",
-    image: [`https://nexautoparts.co.nz${detail.imageUrl}`],
+    path: `/oil-filters/${encodeURIComponent(detail.partNumber)}`,
+    images: [detail.imageUrl],
     description: `${detail.title}. Mostly for ${detail.mostlyFor}.`,
-    offers: {
-      "@type": "Offer",
-      priceCurrency: "NZD",
-      price: detail.variant.price,
-      availability: detail.variant.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
-    }
-  };
+    price: detail.variant.price,
+    
+    purchasable: detail.commercial.purchasable,
+    inventoryQuantity: detail.commercial.inventoryQuantity,
+  });
+  return <SeoStructuredData data={jsonLd} />;
+}
 
-  return (
-    <main>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <section className="mx-auto grid max-w-7xl gap-5 px-4 py-5 sm:px-6 sm:py-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8 lg:px-8">
-        <div className="space-y-4 lg:sticky lg:top-28 lg:self-start">
+function OilFilterHeading({detail}:{detail:OilFilterDetail}) {
+  const titleParts=catalogueDisplayTitle(detail.title,'filters');
+  return (<header>
+            
+            <h1 className="text-2xl font-black leading-tight text-ink sm:text-4xl">
+              {titleParts.title}
+            </h1>
+            {titleParts.subtitle ? (
+              <p className="mt-2 text-sm font-normal leading-6 text-steel sm:text-base">{titleParts.subtitle}</p>
+            ) : null}
+            <div className="mt-3 space-y-0.5 text-sm font-bold text-steel">
+              <p>SKU: {detail.partNumber}</p>
+              <ProductCrossReferences values={productCrossReferences(detail.partNumber,[detail.supplierRef])}/>
+            </div>
+            <div className="mt-4">
+              <CampaignProductPrice product={{...detail.variant,category:'filter'}}/>
+            </div>
+          </header>);
+}
+
+function OilFilterOverview({detail,context}:ProductViewProps) {
+  const {vehicle,vehicleFitmentStatus,vehicleFitmentCondition}=context;
+  return (<section className="mx-auto grid max-w-7xl gap-5 px-4 py-5 sm:px-6 sm:py-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8 lg:px-8">
+        <div className="relative space-y-4 lg:sticky lg:top-28 lg:self-start"><CampaignBadge product={{category:'filter'}}/>
           <OilFilterProductGallery
             items={[{ src: detail.imageUrl, alt: `${detail.title} product view`, label: "Product photo" }]}
             illustrative={false}
@@ -52,36 +71,24 @@ export async function OilFilterProductView({ detail }: { detail: OilFilterDetail
         </div>
 
         <section className="space-y-4">
-          <header>
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-signal sm:text-sm sm:tracking-[0.18em]">Oil Filters</p>
-            <h1 className="mt-2 text-2xl font-black leading-tight text-ink sm:mt-3 sm:text-4xl">
-              {titleParts.title}
-              {titleParts.fitmentSubtitle ? (
-                <span className="mt-2 block text-xl leading-snug text-steel sm:text-3xl">{titleParts.fitmentSubtitle}</span>
-              ) : null}
-            </h1>
-            <div className="mt-3 space-y-0.5 text-sm font-bold text-steel">
-              <p>SKU: {detail.partNumber}</p>
-            </div>
-            <div className="mt-4">
-              <p className="text-3xl font-black sm:text-4xl">{formatMoney(detail.variant.price)}</p>
-            </div>
-          </header>
+          <OilFilterHeading detail={detail} />
 
-          <ProductVehicleFitment checkedVehicle={vehicle} status={vehicleFitmentStatus}/>
+          <ProductVehicleFitment checkedVehicle={vehicle} status={vehicleFitmentStatus} condition={vehicleFitmentCondition}/>
 
-          <OilFilterPurchase detail={detail} vehicle={vehicle} vehicleFitmentStatus={vehicleFitmentStatus} />
+          <OilFilterPurchase detail={detail} vehicle={vehicle} vehicleFitmentStatus={vehicleFitmentStatus} vehicleFitmentCondition={vehicleFitmentCondition} />
         </section>
-      </section>
+      </section>);
+}
 
-      <section className="border-t border-black/10 bg-white">
+function OilFilterSpecifications({detail}:{detail:OilFilterDetail}) {
+  return (<section className="border-t border-black/10 bg-white">
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <div className="mb-4">
             <h2 className="text-2xl font-black sm:text-3xl">Product Specifications</h2>
           </div>
 
           <div className="divide-y divide-black/10 overflow-hidden rounded-lg border border-black/10 bg-white">
-            <AccordionItem title={`Dimensions and model fitment · ${detail.partNumber}`} open>
+            <AccordionItem title="Dimensions and fitment" open>
               <dl className="overflow-hidden rounded-lg border border-black/10">
                 {detail.specifications.map((spec) => (
                   <div key={spec.label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-4 border-b border-black/10 px-4 py-3 last:border-b-0 odd:bg-zinc-50">
@@ -107,27 +114,15 @@ export async function OilFilterProductView({ detail }: { detail: OilFilterDetail
             </AccordionItem>
           </div>
         </div>
-      </section>
-    </main>
-  );
-}
-
-function splitOilFilterTitle(title: string) {
-  const marker = " Fits ";
-  const index = title.indexOf(marker);
-  if (index < 0) return { title, fitmentSubtitle: "" };
-  return {
-    title: title.slice(0, index),
-    fitmentSubtitle: `Fits ${title.slice(index + marker.length)}`
-  };
+      </section>);
 }
 
 function AccordionItem({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) {
   return (
     <details className="group p-5" open={open}>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-black">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-black">
         {title}
-        <span className="text-signal transition group-open:rotate-45">+</span>
+        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-steel transition-transform group-open:rotate-180"/>
       </summary>
       <div className="mt-4 text-sm font-bold leading-7 text-steel">{children}</div>
     </details>

@@ -7,7 +7,6 @@ import { REQUESTED_POPULAR_VEHICLE_GROUPS, buildPopularAliasIndex } from './popu
 import { canonicalModelKey } from './wipertech-direct-matcher.mjs';
 import { evaluateBrakeFitment, UNIQUE_FIRST_POLICY_VERSION } from './brake-pad-strict-policy.mjs';
 
-const ROOT=process.cwd();
 const OUT=path.resolve('outputs/brake-pad-expansion-20261024');
 const PRIOR=path.resolve('outputs/bendix-topstar-fitments-20261024');
 const SOURCE='BENDIX_VERIFIED_PLATFORM_EXPANSION_2026_10_24';
@@ -128,7 +127,7 @@ export function prepare(data,source,oldGaps){
  const popular=apps.filter(a=>a.popular&&reportYearCount(a)>0);
  const appById=map(apps,'application_id'),sameSeries=group(apps.filter(a=>a.series),a=>`${a.family}|${compact(a.series)}`);
  const sourceRows=source.map(r=>({...r,family:family(r.makeName,r.modelName),tokens:sourceTokens(r)}));
- const byFamily=group(sourceRows,r=>r.family), old124=new Set(oldGaps.expansions.filter(r=>r.reason!=='同位置多个DB待区分卡钳').map(r=>r.application_id));
+ const old124=new Set(oldGaps.expansions.filter(r=>r.reason!=='同位置多个DB待区分卡钳').map(r=>r.application_id));
  const publish=[],review=[],identityReview=[],replacements=[];
  for(const a of popular){
   const issue=identityIssue(a,sourceRows);
@@ -146,12 +145,11 @@ export function prepare(data,source,oldGaps){
    let direct=matched.filter(s=>s.position===position);
    const allDirect=direct;
    let directDB=[...new Set(direct.map(s=>s.bendixReference))];
-   let engineDisambiguation=false;
    if(directDB.length>1){
      const codes=new Set(String(a.engine).split('—').slice(1).join('—').split('/').map(compact).filter(Boolean));
      const narrowed=direct.filter(s=>s.engineCodes.some(c=>codes.has(compact(c))));
      const narrowDB=[...new Set(narrowed.map(s=>s.bendixReference))];
-     if(narrowDB.length===1){direct=narrowed;directDB=narrowDB;engineDisambiguation=true;}
+     if(narrowDB.length===1){direct=narrowed;directDB=narrowDB;}
    }
    const donorFits=peers.flatMap(p=>p.fits.filter(f=>f.position===position).map(f=>({...f,donor:p.application_id})));
    const donorSku=[...new Set(donorFits.map(f=>f.sku))];

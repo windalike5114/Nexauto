@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Gift, X } from "lucide-react";
-import { useCart } from "@/components/cart-provider";
+import { useCart } from "@/components/cart";
+import {useCampaign} from './campaign';
 
 const dismissedKey = "nexauto-welcome-reward-dismissed";
 const shownKey = "nexauto-welcome-reward-shown";
@@ -12,12 +13,116 @@ const autoMinimizeMs = 12000;
 
 type WidgetState = "hidden" | "card" | "tab";
 
-export function WelcomeRewardWidget() {
-  const { welcomeRewardStatus, welcomeRewardDiscount, openDrawer, count, isDrawerOpen } = useCart();
+export function WelcomeRewardWidget({suppressed=false}:{suppressed?:boolean}) {
+  const campaign=useCampaign();
+  const {reward:{status:welcomeRewardStatus,ready:welcomeRewardReady},drawer:{open:openDrawer,isOpen:isDrawerOpen}} = useCart();
   const pathname = usePathname();
   const [state, setState] = useState<WidgetState>("tab");
   const [confirmation, setConfirmation] = useState(false);
+  const isEditing=useRewardEditing();
 
+  useRewardPromotion(welcomeRewardStatus,setState);
+
+  useRewardTimers(state,setState,setConfirmation);
+
+  const shouldHideOnPage = pathname.startsWith("/checkout") || pathname.startsWith("/admin");
+
+  if(!welcomeRewardReady || campaign.active || welcomeRewardStatus==='unavailable' || suppressed || isEditing || isDrawerOpen || shouldHideOnPage)return null;
+
+  if (confirmation) {
+    return (
+      <div className="mx-auto max-w-7xl border-t border-black/10 bg-white px-4 py-3">
+        <p className="text-sm font-black text-ink">Your one-time 10% off coupon is ready.</p>
+        <button type="button" onClick={openDrawer} className="mt-3 h-10 rounded bg-ink px-4 text-sm font-black text-white">
+          View Coupon
+        </button>
+      </div>
+    );
+  }
+
+  if (state === "hidden" || shouldHideOnPage || welcomeRewardStatus === "used" || welcomeRewardStatus === "applied") return null;
+
+  if(state==='tab')return <RewardEntry reopen={()=>setState('card')}/>;
+
+  const signedInReward = welcomeRewardStatus === "available";
+
+  return (
+    <WelcomeRewardCard setState={setState} signedInReward={signedInReward} openDrawer={openDrawer}/>
+  );
+}
+
+function RewardEntry({reopen}:{reopen:()=>void}){
+  return <button type="button" onClick={()=>{trackRewardEvent('welcome_reward_reopened');reopen();}}
+    className="mx-auto flex min-h-11 w-full max-w-7xl items-center justify-end gap-2 px-4 text-xs font-bold text-ink hover:text-signal sm:px-6 lg:px-8"
+    aria-label="Open 10% off welcome coupon">
+    <Gift className="h-4 w-4 text-signal"/>10% off
+  </button>;
+}
+
+function trackRewardEvent(eventName: string) {
+  window.dispatchEvent(new CustomEvent("nexauto:analytics", { detail: { event: eventName } }));
+  const dataLayer:unknown='dataLayer' in window?window.dataLayer:undefined;
+  if(Array.isArray(dataLayer))dataLayer.push({event:eventName});
+}
+
+
+type WelcomeRewardCardProps={
+  setState:React.Dispatch<React.SetStateAction<WidgetState>>;
+  signedInReward:boolean;
+  openDrawer:() => void;
+};
+function WelcomeRewardCard({setState,signedInReward,openDrawer}:WelcomeRewardCardProps){
+  return (<aside
+      className="relative mx-auto max-w-7xl border-t border-black/10 bg-white px-4 py-3 text-ink sm:px-6 lg:px-8"
+      aria-label="10% off welcome coupon"
+    >
+      <button
+        type="button"
+        onClick={() => {
+          window.sessionStorage.setItem(dismissedKey, "true");
+          trackRewardEvent("welcome_reward_closed");
+          setState("tab");
+        }}
+        className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded border border-black/10 text-steel hover:text-ink"
+        aria-label="Close welcome coupon"
+      >
+        <X className="h-4 w-4" />
+      </button>
+      <div className="flex gap-3 pr-12">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-signal text-white">
+          <Gift className="h-5 w-5" />
+        </span>
+        <div>
+          <p className="text-lg font-black">10% off welcome coupon</p>
+          <p className="mt-1 text-sm font-bold leading-6 text-steel">
+            {signedInReward ? "One-time use on an eligible order." : "Sign up for 10% off your first order."}
+          </p>
+        </div>
+      </div>
+      {signedInReward ? (
+        <button
+          type="button"
+          onClick={() => {
+            trackRewardEvent("welcome_reward_view_clicked");
+            openDrawer();
+          }}
+          className="mt-3 h-11 rounded bg-ink px-4 text-sm font-black text-white hover:bg-black"
+        >
+          View Coupon
+        </button>
+      ) : (
+        <Link
+          href="/account?mode=sign-up"
+          onClick={() => trackRewardEvent("welcome_reward_create_account_clicked")}
+          className="mt-3 inline-flex h-11 items-center justify-center rounded bg-signal px-4 text-sm font-black text-white hover:bg-red-700"
+        >
+          Create Account
+        </Link>
+      )}
+    </aside>);
+}
+
+function useRewardPromotion(welcomeRewardStatus:string,setState:React.Dispatch<React.SetStateAction<WidgetState>>){
   useEffect(() => {
     if (welcomeRewardStatus === "used" || welcomeRewardStatus === "applied") {
       setState("hidden");
@@ -61,8 +166,10 @@ export function WelcomeRewardWidget() {
       window.clearTimeout(timer);
       window.removeEventListener("scroll", onScroll);
     };
-  }, [welcomeRewardStatus]);
+  }, [welcomeRewardStatus,setState]);
+}
 
+function useRewardTimers(state:WidgetState,setState:React.Dispatch<React.SetStateAction<WidgetState>>,setConfirmation:(value:boolean)=>void){
   useEffect(() => {
     if (state !== "card") return;
 
@@ -71,7 +178,7 @@ export function WelcomeRewardWidget() {
     }, autoMinimizeMs);
 
     return () => window.clearTimeout(timer);
-  }, [state]);
+  }, [state,setState]);
 
   useEffect(() => {
     function onReady() {
@@ -81,96 +188,21 @@ export function WelcomeRewardWidget() {
 
     window.addEventListener("nexauto:welcome-reward-ready", onReady);
     return () => window.removeEventListener("nexauto:welcome-reward-ready", onReady);
-  }, []);
-
-  const shouldHideOnPage = pathname.startsWith("/checkout") || pathname.startsWith("/admin");
-
-  if (confirmation && !shouldHideOnPage) {
-    return (
-      <div className="fixed bottom-5 left-5 z-40 w-[min(340px,calc(100vw-32px))] rounded-2xl border border-black/10 bg-white p-4 shadow-2xl">
-        <p className="text-sm font-black text-ink">Your NZ$10 Welcome Reward is ready.</p>
-        <button type="button" onClick={openDrawer} className="mt-3 h-10 rounded bg-ink px-4 text-sm font-black text-white">
-          View Reward
-        </button>
-      </div>
-    );
-  }
-
-  if (state === "hidden" || shouldHideOnPage || welcomeRewardStatus === "used" || welcomeRewardStatus === "applied") return null;
-
-  if (state === "tab") {
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          trackRewardEvent("welcome_reward_reopened");
-          setState("card");
-        }}
-        className={`fixed bottom-5 left-5 inline-flex h-11 items-center gap-2 rounded-full bg-ink px-4 text-sm font-black text-white shadow-xl transition hover:-translate-y-0.5 motion-reduce:transition-none max-sm:bottom-4 max-sm:left-4 ${isDrawerOpen ? "z-[60]" : "z-40"}`}
-        aria-label="Open NZ$10 Welcome Reward"
-      >
-        <Gift className="h-4 w-4 text-signal" />
-        NZ$10 Reward
-      </button>
-    );
-  }
-
-  const signedInReward = welcomeRewardStatus === "available";
-
-  return (
-    <aside
-      className={`fixed bottom-5 left-5 w-[min(340px,calc(100vw-32px))] rounded-2xl border border-black/10 bg-white p-4 text-ink shadow-2xl max-sm:bottom-4 max-sm:left-4 ${isDrawerOpen ? "z-[60]" : "z-40"}`}
-      aria-label="NZ$10 Welcome Reward"
-    >
-      <button
-        type="button"
-        onClick={() => {
-          window.sessionStorage.setItem(dismissedKey, "true");
-          trackRewardEvent("welcome_reward_closed");
-          setState("tab");
-        }}
-        className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded border border-black/10 text-steel hover:text-ink"
-        aria-label="Close welcome reward"
-      >
-        <X className="h-4 w-4" />
-      </button>
-      <div className="flex gap-3 pr-8">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-signal text-white">
-          <Gift className="h-5 w-5" />
-        </span>
-        <div>
-          <p className="text-lg font-black">{signedInReward ? "NZ$10 Welcome Reward" : "NZ$10 Welcome Reward"}</p>
-          <p className="mt-1 text-sm font-bold leading-6 text-steel">
-            {signedInReward ? "Ready to use in your cart." : "Create an account and receive NZ$10 off your first order."}
-          </p>
-        </div>
-      </div>
-      {signedInReward ? (
-        <button
-          type="button"
-          onClick={() => {
-            trackRewardEvent("welcome_reward_view_clicked");
-            openDrawer();
-          }}
-          className="mt-4 h-11 w-full rounded bg-ink px-4 text-sm font-black text-white hover:bg-black"
-        >
-          {count > 0 ? `View Reward ${welcomeRewardDiscount ? `-${welcomeRewardDiscount}` : ""}` : "View Reward"}
-        </button>
-      ) : (
-        <Link
-          href="/account?mode=sign-up"
-          onClick={() => trackRewardEvent("welcome_reward_create_account_clicked")}
-          className="mt-4 inline-flex h-11 w-full items-center justify-center rounded bg-signal px-4 text-sm font-black text-white hover:bg-red-700"
-        >
-          Create Account
-        </Link>
-      )}
-    </aside>
-  );
+  }, [setConfirmation]);
 }
 
-function trackRewardEvent(eventName: string) {
-  window.dispatchEvent(new CustomEvent("nexauto:analytics", { detail: { event: eventName } }));
-  const dataLayer = (window as unknown as { dataLayer?: Array<Record<string, string>> }).dataLayer;
-  dataLayer?.push({ event: eventName });
+function useRewardEditing(){
+  const [editing,setEditing]=useState(false);
+  useEffect(()=>{
+    const update=()=>setEditing(document.activeElement instanceof HTMLElement &&
+      document.activeElement.matches('input,select,textarea,[contenteditable="true"]'));
+    const onBlur=()=>window.requestAnimationFrame(update);
+    document.addEventListener('focusin',update);
+    document.addEventListener('focusout',onBlur);
+    return()=>{
+      document.removeEventListener('focusin',update);
+      document.removeEventListener('focusout',onBlur);
+    };
+  },[]);
+  return editing;
 }

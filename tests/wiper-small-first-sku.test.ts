@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildWiperFrontPairSku } from "../lib/queries/wiper-commerce";
+import { buildWiperFrontPairSku } from "../src/domain/storefront-read";
 
 test("front wiper pair SKU always puts the smaller size first", () => {
   assert.equal(buildWiperFrontPairSku(26, 18), "WPFP1826");

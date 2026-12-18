@@ -1,24 +1,22 @@
-import type { FinalisedOrder } from "@/lib/application/orders/finalise-paid-order";
-import type { CustomerEnrichmentService } from "@/lib/application/webhooks/process-stripe-event";
-import { getOrCreateCustomerProfileByEmail, saveCustomerVehicleByEmail } from "@/lib/queries/account";
 
-export function createWebhookCustomerEnrichmentService(): CustomerEnrichmentService {
+import type {CustomerEnrichmentService} from '@/lib/domain/webhooks';
+import type {GuestAccountRepository} from '@/src/domain/account';
+
+export function createWebhookCustomerEnrichmentService(repository:GuestAccountRepository): CustomerEnrichmentService {
   return {
     async enrichFromFinalisedOrder(order) {
       if (!order.email) return;
-      await getOrCreateCustomerProfileByEmail(order.email, order.customerName);
+      const profile=await repository.profile(order.email, order.customerName);
 
       if (order.vehicle?.a && order.vehicle.make && order.vehicle.model && order.vehicle.year) {
-        await saveCustomerVehicleByEmail(
-          order.email,
+        await repository.vehicle(
+          profile,
           {
             applicationId: String(order.vehicle.a),
-            applicationKind: order.vehicle.k === "canonical" ? "canonical" : "legacy",
             make: String(order.vehicle.make),
             model: String(order.vehicle.model),
             year: Number(order.vehicle.year)
-          },
-          order.customerName
+          }
         );
       }
     }

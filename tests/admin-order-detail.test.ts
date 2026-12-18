@@ -1,31 +1,43 @@
+import {success,failure} from './helpers/result';
+import {presentAdminOrderDetail} from '../src/interface/admin';
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getAdminOrderDetail, mapPricing } from "../lib/application/admin/get-admin-order-detail";
-import type {
-  AdminOrderDetailFulfilmentRow,
-  AdminOrderDetailItemRow,
-  AdminOrderDetailRepository,
-  AdminOrderDetailRepositoryResult,
-  AdminOrderDetailVehicleSnapshotRow
-} from "../lib/application/admin/admin-order-detail.types";
+import {getAdminOrderDetail} from '@/lib/application/admin';
+import {mapPricing} from '@/src/interface/admin';
+import type {AdminOrderDetailFulfilmentRow, AdminOrderDetailItemRow, AdminOrderDetailRepository, AdminOrderDetailRepositoryResult, AdminOrderDetailVehicleSnapshotRow} from '@/lib/domain/admin';
 import type { AdminAccessContext } from "../lib/domain/admin/admin-access.types";
+import {snapshotOrderVehicle} from '../src/domain/order-vehicle';
 
 const admin: AdminAccessContext = { authUserId: "admin-1", email: "owner@nexautoparts.co.nz", role: "admin" };
 const orderId = "11111111-1111-4111-8111-111111111111";
 
+test('single-front order fulfilment does not require an invented passenger blade',async()=>{
+  const repo=new FakeOrderDetailRepository({items:[item({sku:'WPFP0024',productName:'Single front blade'})],
+    fulfilments:[fulfilment({passengerLengthIn:null,passengerConnector:null})]});
+  const detail=presentAdminOrderDetail(success(await getAdminOrderDetail(orderId,admin,repo)));
+  assert.equal(detail.items[0]?.productType,'front_wiper_single');
+  assert.equal(detail.warnings.some(row=>row.code==='missing_passenger_length'),false);
+});
+
+test('a fulfilment issue appears once in the order warnings',async()=>{
+  const repo=new FakeOrderDetailRepository({fulfilments:[fulfilment({connectorStatus:'issue'})]});
+  const detail=presentAdminOrderDetail(success(await getAdminOrderDetail(orderId,admin,repo)));
+  assert.equal(detail.warnings.filter(warning=>warning.code==='fulfilment_issue').length,1);
+});
+
 test("invalid order id is rejected before repository access", async () => {
   const repo = new FakeOrderDetailRepository();
-  await assert.rejects(() => getAdminOrderDetail("not-an-id", admin, repo), /valid order ID/);
+  await assert.match(failure(await getAdminOrderDetail("not-an-id", admin, repo)).message,/valid order ID/);
   assert.equal(repo.calls, 0);
 });
 
 test("order not found returns a deterministic domain error", async () => {
   const repo = new FakeOrderDetailRepository({ order: null });
-  await assert.rejects(() => getAdminOrderDetail(orderId, admin, repo), /Order was not found/);
+  await assert.match(failure(await getAdminOrderDetail(orderId, admin, repo)).message,/Order was not found/);
 });
 
 test("orders.order_number is authoritative over legacy snapshot fallback", async () => {
-  const detail = await getAdminOrderDetail(orderId, admin, new FakeOrderDetailRepository());
+  const detail = presentAdminOrderDetail(success(await getAdminOrderDetail(orderId, admin, new FakeOrderDetailRepository())));
   assert.equal(detail.identity.orderNumber, "NEX00042");
   assert.equal(detail.identity.orderNumberSource, "order_number");
 });
@@ -34,13 +46,13 @@ test("legacy order number fallback is explicit", async () => {
   const repo = new FakeOrderDetailRepository({
     order: { ...baseOrder(), orderNumber: null, legacyOrderNumber: "NEX99999" }
   });
-  const detail = await getAdminOrderDetail(orderId, admin, repo);
+  const detail = presentAdminOrderDetail(success(await getAdminOrderDetail(orderId, admin, repo)));
   assert.equal(detail.identity.orderNumber, "NEX99999");
   assert.equal(detail.identity.orderNumberSource, "legacy_fallback");
 });
 
 test("multiple items, vehicles, and fulfilments are preserved", async () => {
-  const detail = await getAdminOrderDetail(orderId, admin, new FakeOrderDetailRepository());
+  const detail = presentAdminOrderDetail(success(await getAdminOrderDetail(orderId, admin, new FakeOrderDetailRepository())));
   assert.equal(detail.items.length, 2);
   assert.equal(detail.vehicleSnapshots.length, 2);
   assert.equal(detail.fulfilments.length, 2);
@@ -48,8 +60,39 @@ test("multiple items, vehicles, and fulfilments are preserved", async () => {
   assert.equal(detail.vehicleSnapshots[0].bodyChassis, "AN10 / AN20 / AN30 · Double Cab · 2005–2015");
 });
 
+test('admin keeps different exact configurations of the same model attached to their own products', async()=>{
+  const context={makeId:'make',modelId:'model',year:'2015',make:'HONDA',model:'CIVIC'};
+  const application={id:'a',seriesId:'s',seriesName:'FK2',powertrainId:'p',engine:'R18Z4',variantId:'v',variantName:'Hatchback FWD',bodyStyle:'Hatchback',driveType:'FWD',vehicleClass:'Passenger'};
+  const first=snapshotOrderVehicle(context,[application]);
+  const second=snapshotOrderVehicle(context,[{...application,id:'b',seriesName:'FK1',engine:'L13Z4',variantName:'Hatchback manual'}]);
+  const repo=new FakeOrderDetailRepository({items:[
+    item({id:'first',vehicleSnapshot:{make:'HONDA',model:'CIVIC',year:2015,selection:first}}),
+    item({id:'second',vehicleSnapshot:{make:'HONDA',model:'CIVIC',year:2015,selection:second}}),
+    item({id:'repeat',vehicleSnapshot:{make:'HONDA',model:'CIVIC',year:2015,selection:first}}),
+  ],vehicleSnapshots:[vehicle({make:'HONDA',model:'CIVIC',year:2015,vehicleApplicationId:null})]});
+  const detail=presentAdminOrderDetail(success(await getAdminOrderDetail(orderId,admin,repo)));
+  assert.equal(detail.items[0]?.vehicleDetails?.series,'FK2');
+  assert.equal(detail.items[1]?.vehicleDetails?.engine,'L13Z4');
+  assert.equal(detail.items[1]?.vehicleDetails?.variant,'Hatchback manual');
+  assert.equal(detail.vehicleSelections.length,2);
+  assert.deepEqual(detail.vehicleSelections.map(vehicle=>vehicle.series),['FK2','FK1']);
+});
+
+test('admin retains stored historical range without filling missing engine or variant from current catalogue',async()=>{
+  const repo=new FakeOrderDetailRepository({items:[],vehicleSnapshots:[vehicle({startRaw:'2005',endRaw:'2015'})]});
+  const detail=presentAdminOrderDetail(success(await getAdminOrderDetail(orderId,admin,repo)));
+  assert.equal(detail.vehicleSelections[0]?.fitmentRange,'2005 - 2015');
+  assert.equal(detail.vehicleSelections[0]?.selection,'legacy');
+  assert.equal(detail.vehicleSelections[0]?.engine,null);
+  assert.equal(detail.vehicleSelections[0]?.variant,null);
+  const withItem=new FakeOrderDetailRepository({items:[item({attributes:{vehicle_make:'Toyota',vehicle_model:'Hilux',vehicle_year:2020}})],vehicleSnapshots:[vehicle({startRaw:'2005',endRaw:'2015'})]});
+  const represented=presentAdminOrderDetail(success(await getAdminOrderDetail(orderId,admin,withItem)));
+  assert.equal(represented.vehicleSelections.length,1);
+  assert.equal(represented.vehicleSelections[0]?.fitmentRange,'2005 - 2015');
+});
+
 test("canonical pricing snapshot is preferred and reconciled", async () => {
-  const detail = await getAdminOrderDetail(orderId, admin, new FakeOrderDetailRepository());
+  const detail = presentAdminOrderDetail(success(await getAdminOrderDetail(orderId, admin, new FakeOrderDetailRepository())));
   assert.equal(detail.pricing.source, "pricing_snapshot");
   assert.equal(detail.pricing.productSubtotal, 119.98);
   assert.equal(detail.pricing.bundleDiscount, 9.99);
@@ -101,19 +144,19 @@ test("pricing invariant mismatch creates a warning without changing totals", asy
       }
     }
   });
-  const detail = await getAdminOrderDetail(orderId, admin, repo);
+  const detail = presentAdminOrderDetail(success(await getAdminOrderDetail(orderId, admin, repo)));
   assert.equal(detail.pricing.grandTotal, 90);
   assert.equal(detail.warnings.some((warning) => warning.code === "pricing_invariant_mismatch"), true);
 });
 
-test("front-pair warning requirements exclude non-wiper products", async () => {
+test("front and rear connector attributes never block fulfilment", async () => {
   const repo = new FakeOrderDetailRepository({
     fulfilments: [fulfilment({ driverConnector: null, passengerConnector: null })]
   });
-  const detail = await getAdminOrderDetail(orderId, admin, repo);
+  const detail = presentAdminOrderDetail(success(await getAdminOrderDetail(orderId, admin, repo)));
   const codes = detail.warnings.map((warning) => warning.code);
-  assert.equal(codes.includes("missing_driver_connector"), true);
-  assert.equal(codes.includes("missing_passenger_connector"), true);
+  assert.equal(codes.includes("missing_driver_connector"), false);
+  assert.equal(codes.includes("missing_passenger_connector"), false);
   assert.equal(detail.warnings.some((warning) => warning.relatedItemId === "item-bulb"), false);
 });
 
@@ -132,13 +175,13 @@ test("rear-only fulfilment does not require front lengths or connectors", async 
       })
     ]
   });
-  const detail = await getAdminOrderDetail(orderId, admin, repo);
+  const detail = presentAdminOrderDetail(success(await getAdminOrderDetail(orderId, admin, repo)));
   assert.equal(detail.warnings.some((warning) => warning.code === "missing_driver_length"), false);
   assert.equal(detail.warnings.some((warning) => warning.code === "missing_passenger_length"), false);
 });
 
 test("email and webhook events are associated and sorted by lifecycle timestamps", async () => {
-  const detail = await getAdminOrderDetail(orderId, admin, new FakeOrderDetailRepository());
+  const detail = presentAdminOrderDetail(success(await getAdminOrderDetail(orderId, admin, new FakeOrderDetailRepository())));
   assert.equal(detail.emailEvents[0]?.status, "delivered");
   assert.equal(detail.emailEvents[0]?.isStableOrderConfirmation, true);
   assert.equal(detail.webhookEvents[0]?.classification, "processed");
@@ -149,7 +192,7 @@ test("non-critical section failures keep the main order visible", async () => {
   const repo = new FakeOrderDetailRepository({
     sectionErrors: [{ section: "email", title: "Email unavailable", message: "Could not load email events." }]
   });
-  const detail = await getAdminOrderDetail(orderId, admin, repo);
+  const detail = presentAdminOrderDetail(success(await getAdminOrderDetail(orderId, admin, repo)));
   assert.equal(detail.identity.orderNumber, "NEX00042");
   assert.equal(detail.sectionErrors[0]?.section, "email");
 });

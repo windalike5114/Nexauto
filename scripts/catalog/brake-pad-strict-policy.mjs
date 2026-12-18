@@ -1,4 +1,6 @@
 // Brake-pad evidence policy. Do not reuse the wiper cross-year propagation policy.
+import { strictChassisMatch, familyScopedDetailedChassisMatch } from './vehicle-chassis-identity.mjs';
+export { strictChassisMatch, familyScopedDetailedChassisMatch } from './vehicle-chassis-identity.mjs';
 export const POLICY_VERSION = 'BRAKE_STRICT_CONFIG_V2_2026_10_25';
 export const UNIQUE_FIRST_POLICY_VERSION = 'BRAKE_UNIQUE_FIRST_V6_CONFIG_INVARIANT_2026_10_25';
 export const compact = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -54,44 +56,6 @@ export function chassisTokens(row) {
     .flatMap(m => [...m[1].split(/[,;|]+/),...m[1].split(/[,/;|]+/)])
     .map(s => s.trim().replace(/[^A-Z0-9_]/g, ''))
     .filter(s => s.length >= 2))];
-}
-const chassisPatternParts = value => String(value ?? '').toUpperCase()
-  .split(/\s+-\s+|[,;/|]+/)
-  .map(s => s.trim().replace(/[^A-Z0-9_]/g, ''))
-  .filter(Boolean);
-const chassisPatternRegex = pattern => new RegExp(`^${pattern.split('_').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[A-Z0-9]*')}$`);
-/**
- * The vehicle catalogue uses underscore as a chassis wildcard:
- * ZN6_ = starts with ZN6, _H3_ = contains H3, _C22 = ends with C22.
- * Patterns may appear on either the NexAuto application or supplier side.
- */
-export function strictChassisMatch(code, token) {
-  const codes = chassisPatternParts(code), tokens = chassisPatternParts(token);
-  return codes.some(a => tokens.some(b => {
-    const plainA = a.replace(/_/g, ''), plainB = b.replace(/_/g, '');
-    if (plainA.length < 2 || plainB.length < 2) return false;
-    if (a === b) return true;
-    if (a.includes('_') && !b.includes('_')) return chassisPatternRegex(a).test(b);
-    if (b.includes('_') && !a.includes('_')) return chassisPatternRegex(b).test(a);
-    // Two different wildcard expressions are not proof of the same chassis.
-    return false;
-  }));
-}
-/**
- * Supplier catalogues sometimes store a platform root (for example TFS, FA,
- * LW or R50) while NexAuto retains a market/body suffix (TFS77H, FA3, LW5W,
- * TAZR50). This is deliberately evaluated only after make/model family and
- * position have already matched. It is not a global substring rule.
- */
-export function familyScopedDetailedChassisMatch(code, token) {
-  const codes=chassisPatternParts(code),tokens=chassisPatternParts(token);
-  return codes.some(rawCode=>tokens.some(rawToken=>{
-    if(rawCode.includes('_')||rawToken.includes('_'))return false;
-    const detailed=compact(rawCode),root=compact(rawToken);
-    if(root.length<2||detailed.length<=root.length||detailed.length-root.length>4)return false;
-    if(!/[A-Z]/.test(root))return false;
-    return detailed.startsWith(root)||detailed.endsWith(root);
-  }));
 }
 export function engineKeys(value) {
   return [...new Set(String(value ?? '').split('—').slice(1).join('—').split(/[/,;|]+/).map(compact).filter(Boolean))];
@@ -249,7 +213,6 @@ export function evaluateBrakeFitment(a, position, currentDB, familyRows) {
     else{reasons.push('已知驱动与所有源候选不一致');return result(false,'drive_mismatch');}
   }else eligible=rows;}
   else warnings.push('目标驱动缺失');
-  const allConfig=eligible;
   const overlap=eligible.filter(s=>years.some(y=>y>=s.yearFrom&&y<=s.yearTo));
   const missing=years.filter(y=>!overlap.some(s=>y>=s.yearFrom&&y<=s.yearTo));
   // Do not extend an old chassis through a year where the same catalogue has

@@ -27,7 +27,7 @@ test("keeps NexAuto SKU canonical and both external identifiers non-primary", ()
   assert.deepEqual(prepared.productNames, [{
     product_id: "product-1",
     sku: "NBP1200",
-    name: "NexAuto Front Brake Pad Set - NBP1200"
+    name: "NBP1200 Front Brake Pad Set · 139.2 × 55.5 × 17.3 mm · Fits Toyota RAV4 (Interchangeable with DB1802)"
   }]);
   assert.deepEqual(prepared.identifiers.map((row) => [
     row.identifier_type,
@@ -69,14 +69,18 @@ test("prepares all 211 brake-pad variants without primary external identifiers",
   assert.deepEqual(prepared.duplicateIdentifiers, []);
 });
 
-test("uses a canonical product name independent of DB and CDB numbers", () => {
-  assert.equal(canonicalBrakePadName({ sku: "NBP1201", position: "rear" }), "NexAuto Rear Brake Pad Set - NBP1201");
+test("keeps brake position, dimensions and fitment between the NexAuto SKU and DB reference", () => {
+  const row = sample({ sku: "NBP1201", supplierRef: "db1803", title: "DB1803 Rear Brake Pad Set · 110.3 × 37.5 × 13.8 mm · Fits Subaru Forester" });
+  const title = "NBP1201 Rear Brake Pad Set · 110.3 × 37.5 × 13.8 mm · Fits Subaru Forester (Interchangeable with DB1803)";
+  assert.equal(canonicalBrakePadName(row), title);
+  assert.equal(canonicalBrakePadName({ ...row, title }), title);
 });
 
 function sample(overrides = {}) {
   return {
     sku: "NBP1200",
     supplierRef: "DB1802",
+    title: "DB1802 Front Brake Pad Set · 139.2 × 55.5 × 17.3 mm · Fits Toyota RAV4",
     position: "Front (Axle Set - 4 Pads)",
     lengthMm: 139.2,
     widthMm: 55.5,

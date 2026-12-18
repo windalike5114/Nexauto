@@ -1,20 +1,19 @@
-import { z } from "zod";
-
-export const CheckoutShippingAddressSchema = z
-  .object({
-    recipientName: z.string().trim().min(2).max(120),
-    phone: z.string().trim().min(7).max(40),
-    line1: z.string().trim().min(3).max(160),
-    line2: z.string().trim().max(160).optional(),
-    suburb: z.string().trim().max(80).optional(),
-    city: z.string().trim().min(2).max(80),
-    region: z.string().trim().max(80).optional(),
-    postcode: z.string().trim().min(3).max(10),
-    country: z.literal("NZ"),
-    source: z.enum(["geoapify", "manual", "saved"]).optional(),
-    formatted: z.string().trim().max(240).optional(),
-    placeId: z.string().trim().max(200).optional()
-  })
-  .strict();
-
-export type CheckoutShippingAddress = z.infer<typeof CheckoutShippingAddressSchema>;
+import type {AddyAddress} from '@/src/domain/address-search';
+export type CheckoutShippingAddress = {
+    recipientName: string;
+    phone: string;
+    line1: string;
+    city: string;
+    postcode: string;
+    country: "NZ";
+    line2?: string | undefined;
+    suburb?: string | undefined;
+    region?: string | undefined;
+    source?: "manual" | "geoapify" | "saved" | "addy" | undefined;
+    addy?: AddyAddress | undefined;
+    formatted?: string | undefined;
+    placeId?: string | undefined;
+    deliveryNotes?: string | undefined;
+    addressType?: 'residential' | 'commercial' | undefined;
+    signatureRequired?: boolean | undefined;
+};

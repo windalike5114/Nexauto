@@ -1,10 +1,19 @@
-import type { StripeWebhookEventRepository, WebhookEventClaim } from "@/lib/application/webhooks/process-stripe-event";
-import { createSupabaseAdminClient } from "@/lib/supabase";
+import type {SupabaseClient} from '@supabase/supabase-js';
+type RepositoryDependencies={database:()=>SupabaseClient};
+import type {StripeWebhookEventRepository, WebhookEventClaim} from '@/lib/domain/webhooks';
 
-export function createSupabaseStripeWebhookEventRepository(): StripeWebhookEventRepository {
-  return {
-    async claimEvent(input) {
-      const supabase = getAdmin();
+import {z} from 'zod';
+const WebhookEventClaimSchema:z.ZodType<WebhookEventClaim>=z.object({
+"claimStatus":z.union([z.literal("claimed"),z.literal("not_claimed"),z.literal("already_processed"),z.literal("already_processing"),z.literal("terminal")]),
+"eventId":z.string(),
+"currentStatus":z.string()
+});
+
+
+export function createSupabaseStripeWebhookEventRepository(deps:RepositoryDependencies):StripeWebhookEventRepository{return {claimEvent:(input)=>repositoryClaimEvent(deps,input),
+completeEvent:(input)=>repositoryCompleteEvent(deps,input)};}
+async function repositoryClaimEvent(deps:RepositoryDependencies,input:Parameters<(StripeWebhookEventRepository)['claimEvent']>[0]):ReturnType<(StripeWebhookEventRepository)['claimEvent']>{
+      const supabase = deps.database();
       const { data, error } = await supabase.rpc("claim_stripe_webhook_event", {
         p_stripe_event_id: input.stripeEventId,
         p_event_type: input.eventType,
@@ -15,15 +24,15 @@ export function createSupabaseStripeWebhookEventRepository(): StripeWebhookEvent
 
       if (error) throw error;
       const row = Array.isArray(data) ? data[0] : data;
-      return {
+      return WebhookEventClaimSchema.parse({
         claimStatus: row.claim_status,
         eventId: row.event_id,
         currentStatus: row.current_status
-      } as WebhookEventClaim;
-    },
+      });
+    }
 
-    async completeEvent(input) {
-      const supabase = getAdmin();
+async function repositoryCompleteEvent(deps:RepositoryDependencies,input:Parameters<(StripeWebhookEventRepository)['completeEvent']>[0]):ReturnType<(StripeWebhookEventRepository)['completeEvent']>{
+      const supabase = deps.database();
       const { error } = await supabase.rpc("complete_stripe_webhook_event", {
         p_stripe_event_id: input.stripeEventId,
         p_status: input.status,
@@ -34,11 +43,3 @@ export function createSupabaseStripeWebhookEventRepository(): StripeWebhookEvent
 
       if (error) throw error;
     }
-  };
-}
-
-function getAdmin() {
-  const supabase = createSupabaseAdminClient();
-  if (!supabase) throw new Error("Supabase service role key is not configured.");
-  return supabase;
-}

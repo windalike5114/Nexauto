@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createAdminAccessContext, isSignedOutSupabaseAuthError, normalizeAdminEmail, parseAdminEmailAllowlist } from "../lib/application/admin/check-admin-access";
-import { AdminConfigurationError, AdminForbiddenError, AdminUnauthenticatedError } from "../lib/domain/admin/admin-access.errors";
+import { createAdminAccessContext, normalizeAdminEmail, parseAdminEmailAllowlist } from "../lib/domain/admin";
+import {isSignedOutSupabaseAuthError} from '../src/infrastructure/admin-session';
+import {makeCheckAdminAccess} from '../lib/application/admin';
 
 test("admin email normalization trims and lowercases", () => {
   assert.equal(normalizeAdminEmail("  OWNER@NexAutoParts.CO.NZ  "), "owner@nexautoparts.co.nz");
@@ -16,23 +17,23 @@ test("ADMIN_EMAILS parser trims, lowercases, removes blanks, and deduplicates", 
 });
 
 test("empty ADMIN_EMAILS fails closed", () => {
-  assert.throws(() => createAdminAccessContext({ id: "auth-1", email: "owner@nexautoparts.co.nz" }, " , "), AdminConfigurationError);
+  assert.deepEqual(createAdminAccessContext({id:"auth-1",email:"owner@nexautoparts.co.nz"}," , "),{ok:false,error:{reason:"not_configured"}});
 });
 
 test("unauthenticated admin access is denied", () => {
-  assert.throws(() => createAdminAccessContext({ id: null, email: null }, "owner@nexautoparts.co.nz"), AdminUnauthenticatedError);
+  assert.deepEqual(createAdminAccessContext({id:null,email:null},"owner@nexautoparts.co.nz"),{ok:false,error:{reason:"signed_out"}});
 });
 
 test("authenticated non-admin is denied without exposing allowlist", () => {
-  assert.throws(() => createAdminAccessContext({ id: "auth-1", email: "buyer@example.co.nz" }, "owner@nexautoparts.co.nz"), AdminForbiddenError);
+  assert.deepEqual(createAdminAccessContext({id:"auth-1",email:"buyer@example.co.nz"},"owner@nexautoparts.co.nz"),{ok:false,error:{reason:"forbidden"}});
 });
 
 test("allowlisted admin receives normalized access context", () => {
-  assert.deepEqual(createAdminAccessContext({ id: "auth-1", email: " Owner@NexAutoParts.co.nz " }, "owner@nexautoparts.co.nz"), {
+  assert.deepEqual(createAdminAccessContext({ id: "auth-1", email: " Owner@NexAutoParts.co.nz " }, "owner@nexautoparts.co.nz"), {ok:true,value:{
     authUserId: "auth-1",
     email: "owner@nexautoparts.co.nz",
     role: "admin"
-  });
+  }});
 });
 
 test("Supabase missing or stale auth sessions are treated as signed out", () => {
@@ -46,7 +47,7 @@ test("admin pages, details, and actions use central guard boundary", () => {
   const page = readFileSync("app/admin/page.tsx", "utf8");
   const detail = readFileSync("app/admin/orders/[id]/page.tsx", "utf8");
   const actions = readFileSync("app/admin/actions.ts", "utf8");
-  const queries = readFileSync("lib/queries/admin.ts", "utf8");
+  const queries = readFileSync("src/infrastructure/di/admin-dashboard/index.ts", "utf8");
 
   assert.match(page, /checkAdminAccess/);
   assert.match(detail, /loadAdminOrderDetailData/);
@@ -58,8 +59,15 @@ test("admin pages, details, and actions use central guard boundary", () => {
 });
 
 test("internal recovery endpoints keep separate machine authorization", () => {
-  const internalAuth = readFileSync("lib/application/recovery/internal-auth.ts", "utf8");
+  const internalAuth = readFileSync("src/infrastructure/di/recovery/index.ts", "utf8");
 
   assert.match(internalAuth, /INTERNAL_RECOVERY_SECRET/);
   assert.match(internalAuth, /CRON_SECRET/);
+});
+
+test('admin access use case handles provider outages without elevating an unverified client identity',async()=>{
+ const access=makeCheckAdminAccess({currentUser:async()=>{throw Error('provider detail');},allowlist:()=> 'owner@example.invalid'});
+ assert.deepEqual(await access(),{ok:false,error:{reason:'infrastructure'}});
+ assert.deepEqual(await makeCheckAdminAccess({currentUser:async()=>null,allowlist:()=> 'owner@example.invalid'})(),{ok:false,error:{reason:'signed_out'}});
+ assert.equal((await makeCheckAdminAccess({currentUser:async()=>({id:'id',email:'owner@example.invalid'}),allowlist:()=> 'owner@example.invalid'})()).ok,true);
 });

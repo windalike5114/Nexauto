@@ -1,5 +1,5 @@
-import type { AdminOrderDetailPayment } from "@/lib/application/admin/admin-order-detail.types";
-import { formatMoney } from "@/lib/catalog";
+import type {AdminOrderDetailPayment} from '@/src/interface/admin';
+import {formatMoney} from '@/src/interface/format';
 
 export function AdminOrderPaymentCard({ payment }: { payment: AdminOrderDetailPayment }) {
   return (

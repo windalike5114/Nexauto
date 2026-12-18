@@ -1,11 +1,10 @@
+import {success,failure} from './helpers/result';
+import {presentAdminCustomerDetail} from '../src/interface/admin';
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { getAdminCustomerDetail } from "../lib/application/admin/get-admin-customer-detail";
-import type {
-  AdminCustomerDetailRepository,
-  AdminCustomerDetailRepositoryResult
-} from "../lib/application/admin/admin-customer-detail.types";
+import {getAdminCustomerDetail} from '@/lib/application/admin';
+import type {AdminCustomerDetailRepository, AdminCustomerDetailRepositoryResult} from '@/lib/domain/admin';
 import type { AdminAccessContext } from "../lib/domain/admin/admin-access.types";
 
 const admin: AdminAccessContext = { authUserId: "admin-1", email: "owner@nexautoparts.co.nz", role: "admin" };
@@ -13,12 +12,12 @@ const customerId = "11111111-1111-4111-8111-111111111111";
 
 test("invalid customer profile id is rejected before repository access", async () => {
   const repo = new FakeCustomerDetailRepository();
-  await assert.rejects(() => getAdminCustomerDetail("not-a-profile-id", admin, repo), /valid customer profile ID/);
+  await assert.match(failure(await getAdminCustomerDetail("not-a-profile-id", admin, repo)).message,/valid customer profile ID/);
   assert.equal(repo.calls, 0);
 });
 
 test("customer detail maps profile, saved vehicles, addresses, orders, and history as read-only data", async () => {
-  const detail = await getAdminCustomerDetail(customerId, admin, new FakeCustomerDetailRepository());
+  const detail = presentAdminCustomerDetail(success(await getAdminCustomerDetail(customerId, admin, new FakeCustomerDetailRepository())));
 
   assert.equal(detail.profile.accountType, "registered");
   assert.equal(detail.summary.orderCount, 2);
@@ -36,7 +35,7 @@ test("customer detail page is read-only and links back to order details", () => 
   const source = readFileSync("app/admin/customers/[id]/page.tsx", "utf8");
 
   assert.match(source, /loadAdminCustomerDetailData/);
-  assert.match(source, /href=\{order\.detailUrl as never\}/);
+  assert.match(source, /href=\{appRoute\(order\.detailUrl\)\}/);
   assert.doesNotMatch(source, /<form/i);
   assert.doesNotMatch(source, /action=\{/);
   assert.doesNotMatch(source, /updateCustomer|deleteCustomer|saveCustomer/i);
@@ -45,7 +44,10 @@ test("customer detail page is read-only and links back to order details", () => 
 test("admin customer repository uses service role reads and no customer mutations", () => {
   const source = readFileSync("lib/infrastructure/supabase/admin-customer-detail.repository.ts", "utf8");
 
-  assert.match(source, /createSupabaseAdminClient/);
+  assert.match(source, /deps\.database\(\)/);
+  const composition=readFileSync('src/infrastructure/di/admin-read/index.ts','utf8');
+  assert.match(composition,/serviceDatabase/);
+  assert.match(composition,/createAdminCustomerDetailRepository\(\{database:serviceDatabase\}\)/);
   assert.match(source, /\.from\("customer_profiles"\)/);
   assert.match(source, /\.from\("customer_vehicles"\)/);
   assert.match(source, /\.from\("customer_addresses"\)/);

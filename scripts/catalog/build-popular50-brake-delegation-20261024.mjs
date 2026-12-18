@@ -21,7 +21,7 @@ const workers={
 const ownerFor=g=>{const owners=Object.keys(workers).filter(w=>workers[w].makes.includes(g.aliases[0][0]));assert.equal(owners.length,1);return owners[0];};
 for(const dir of ['AI_ONLY/questions','assignments','local_data','reference/first_round','reference/triage','tools','results','collected'])fs.mkdirSync(path.join(PKG,dir),{recursive:true});
 const assignments=[];
-for(const [worker,w] of Object.entries(workers)){
+for(const worker of Object.keys(workers)){
  const owned=groups.filter(g=>ownerFor(g)===worker),ownedRanks=new Set(owned.map(g=>g.rank));
  const aa=apps.filter(a=>ownedRanks.has(a.rank)),gaps=aa.filter(a=>a.coverage==='uncovered');
  // The scope author uses coverage labels; use published presence as a direct control.
@@ -79,7 +79,7 @@ const zero={question_id:'P50-DATA-00',worker_id:'W1',kind:'source_year_semantics
  status:'offline_diagnostic_completed_semantics_unresolved',reference:'reference/source-year-boundary-audit.json',
  restrictions:['No literal year zero; no automatic extension to2026; keep plausible competing DBs.']};
 questions.push(zero);write('AI_ONLY/questions/P50-DATA-00.json',zero);
-for(const [worker,w] of Object.entries(workers)){
+for(const worker of Object.keys(workers)){
  const triage=read(`agents/${worker}_initial_triage.json`);
  for(let i=0;i<triage.priority_shared_questions.length;i++){
   const old=triage.priority_shared_questions[i];

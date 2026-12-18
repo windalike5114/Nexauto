@@ -1,11 +1,6 @@
-import {
-  fitmentJson,
-  guardFitmentApiRequest,
-  hasOnlySearchParams,
-  parseFitmentId,
-  parseVehicleYear
-} from "@/lib/application/fitment/public-api";
-import { listWiperFitmentVariants } from "@/lib/queries/wiper-fitment";
+import {fitmentJson, hasOnlySearchParams, parseFitmentId, parseVehicleYear} from '@/src/interface/fitment';
+import {guardFitmentApiRequest} from '@/src/infrastructure/di/quota';
+import { listWiperFitmentVariants } from "@/src/infrastructure/di/wiper-fitment";
 
 const MAX_PUBLIC_VARIANTS = 50;
 

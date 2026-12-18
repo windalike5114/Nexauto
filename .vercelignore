@@ -1,3 +1,11 @@
 .artifact-work/
 deliverables/
 outputs/
+.next*/
+.git/
+node_modules/
+tmp/
+.env*
+!.env.example
+coverage/
+*.tsbuildinfo

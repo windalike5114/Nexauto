@@ -1,66 +1,42 @@
-import { Download, PackageCheck, RotateCcw, Truck } from "lucide-react";
-import { formatMoney } from "@/lib/catalog";
-import type { AccountOrder } from "@/components/account/account-types";
-import { EmptyState, InfoTile, Panel } from "@/components/account/account-ui";
+import {PackageCheck} from 'lucide-react';
+import {formatMoney} from '@/src/interface/format';
+import type {AccountOrder} from '@/src/interface/account';
+import {EmptyState,Panel} from './account-ui';
+import {OrderActions} from '../account-orders';
 
-export function OrdersSection({ orders }: { orders: AccountOrder[] }) {
-  return (
-    <Panel title="Orders" icon={<PackageCheck className="h-5 w-5" />} className="mt-6">
-      {orders.length ? (
-        <div className="grid gap-4">
-          {orders.map((order) => (
-            <article key={order.id} className="rounded-lg border border-black/10 bg-zinc-50 p-4">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.14em] text-steel">Order</p>
-                  <p className="mt-1 font-mono text-xl font-black leading-none text-ink">{order.orderNumber}</p>
-                  <h3 className="mt-1 text-xl font-black">{formatMoney(order.total)}</h3>
-                  <p className="mt-1 text-sm font-bold text-steel">Order Date {new Date(order.orderDate).toLocaleDateString("en-NZ")}</p>
-                </div>
-                <span className="inline-flex h-8 items-center rounded bg-white px-3 text-xs font-black uppercase tracking-[0.12em] text-signal">{order.status}</span>
-              </div>
-              <div className="mt-4 rounded border border-red-100 bg-white p-4">
-                <p className="text-xs font-black uppercase tracking-[0.14em] text-steel">Order status</p>
-                <p className="mt-1 text-2xl font-black text-ink">{order.status}</p>
-                <p className="mt-2 text-sm font-bold leading-6 text-steel">{order.statusDescription}</p>
-              </div>
-              <div className="mt-4 grid gap-3 md:grid-cols-4">
-                <InfoTile label="Vehicle" value={order.vehicle ?? "Not attached"} />
-                <InfoTile label="Payment" value={formatOrderStatus(order.paymentStatus)} />
-                <InfoTile label="Fulfilment" value={formatOrderStatus(order.fulfillmentStatus ?? "pending")} />
-                <InfoTile label="Total" value={formatMoney(order.total)} />
-              </div>
-              <div className="mt-3">
-                <InfoTile label="Products" value={order.products.join(", ") || "No products"} />
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <OrderButton icon={<PackageCheck className="h-4 w-4" />} label="View Details" />
-                <OrderButton icon={<Truck className="h-4 w-4" />} label="Track Order" />
-                <OrderButton icon={<Download className="h-4 w-4" />} label="Download Invoice" />
-                <OrderButton icon={<RotateCcw className="h-4 w-4" />} label="Reorder" />
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <EmptyState text="No orders yet." />
-      )}
-    </Panel>
-  );
+export function OrdersSection({orders,userId}:{orders:AccountOrder[];userId:string}){
+  return <Panel title="Orders" icon={<PackageCheck className="h-5 w-5"/>} className="mt-6">
+    {orders.length?<div className="grid gap-4">{orders.map(order=><OrderCard key={order.id} order={order} userId={userId}/>)}</div>:<EmptyState text="No orders yet."/>}
+  </Panel>;
 }
 
-function OrderButton({ icon, label }: { icon: React.ReactNode; label: string }) {
-  return (
-    <button type="button" disabled className="inline-flex h-10 cursor-not-allowed items-center gap-2 rounded border border-black/10 bg-white px-3 text-sm font-black text-steel">
-      {icon}
-      {label}
-    </button>
-  );
+function OrderCard({order,userId}:{order:AccountOrder;userId:string}){
+  return <article className="rounded-lg border border-black/10 p-4 sm:p-5">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div><h3 className="break-all font-mono text-lg font-bold">Order {order.orderNumber}</h3>
+        <time dateTime={order.orderDate} className="mt-1 block text-sm text-steel">{new Date(order.orderDate).toLocaleDateString('en-NZ')}</time>
+      </div>
+      <p className="text-xl font-black">{formatMoney(order.total)}</p>
+    </div>
+    <div className="mt-4">
+      <span className="inline-flex rounded bg-zinc-100 px-3 py-1 text-sm font-bold text-ink">{order.status}</span>
+      <p className="mt-2 text-sm leading-6 text-steel">{order.statusDescription}</p>
+    </div>
+    <OrderFacts order={order}/>
+    <OrderActions orderId={order.id} userId={userId}/>
+  </article>;
 }
 
-function formatOrderStatus(status: string) {
-  return status
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+function OrderFacts({order}:{order:AccountOrder}){
+  const fields=[['Vehicle',order.vehicle??'Not attached'],['Payment',formatOrderStatus(order.paymentStatus)],
+    ['Fulfilment',formatOrderStatus(order.fulfillmentStatus??'pending')],['Products',order.products.join(', ')||'No products']];
+  return <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-black/10 pt-4">
+    {fields.map(([label,value])=><div key={label} className={label==='Products'||label==='Vehicle'?'col-span-2':''}>
+      <dt className="text-xs font-medium text-steel">{label}</dt><dd className="mt-1 text-sm font-semibold">{value}</dd>
+    </div>)}
+  </dl>;
+}
+
+function formatOrderStatus(status:string){
+  return status.split('_').map(part=>part.charAt(0).toUpperCase()+part.slice(1)).join(' ');
 }

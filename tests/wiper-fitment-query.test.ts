@@ -7,7 +7,7 @@ import {
   mapCanonicalFitmentRow,
   type CanonicalFitmentRow,
   type WiperFitmentResult
-} from "../lib/queries/wiper-fitment";
+} from "../src/interface/wiper-fitment";
 
 test("canonical fitment mapper preserves generation, body, and blade positions", () => {
   const result = mapCanonicalFitmentRow(canonicalRow());

@@ -1,14 +1,79 @@
-import type {
-  AdminCustomerDetailAddressRow,
-  AdminCustomerDetailClaimEventRow,
-  AdminCustomerDetailOrderRow,
-  AdminCustomerDetailProfileRow,
-  AdminCustomerDetailRepository,
-  AdminCustomerDetailVehicleRow,
-  AdminCustomerDetailVehicleSnapshotRow
-} from "@/lib/application/admin/admin-customer-detail.types";
+import type {SupabaseClient} from '@supabase/supabase-js';
+type RepositoryDependencies={database:()=>SupabaseClient};
+import type {AdminCustomerDetailAddressRow, AdminCustomerDetailClaimEventRow, AdminCustomerDetailOrderRow, AdminCustomerDetailProfileRow, AdminCustomerDetailRepository, AdminCustomerDetailVehicleRow, AdminCustomerDetailVehicleSnapshotRow} from '@/lib/domain/admin';
 import { getOrderNumberFromSnapshot } from "@/lib/order-number";
-import { createSupabaseAdminClient } from "@/lib/supabase";
+
+import {z} from 'zod';
+const CustomerProfileRowSchema:z.ZodType<CustomerProfileRow>=z.object({
+"id":z.string(),
+"auth_user_id":z.union([z.null(),z.string()]),
+"email":z.string(),
+"name":z.union([z.null(),z.string()]),
+"created_at":z.string(),
+"updated_at":z.string()
+});
+const VehicleRowRowsSchema:z.ZodType<VehicleRow[]>=z.array(z.object({
+"id":z.string(),
+"vehicle_catalog_application_id":z.union([z.null(),z.string()]),
+"label":z.union([z.null(),z.string()]),
+"make_snapshot":z.string(),
+"model_snapshot":z.string(),
+"year":z.number(),
+"source":z.string(),
+"is_default":z.union([z.null(),z.literal(false),z.literal(true)]),
+"last_used_at":z.string(),
+"created_at":z.string()
+}));
+const AddressRowRowsSchema:z.ZodType<AddressRow[]>=z.array(z.object({
+"id":z.string(),
+"label":z.union([z.null(),z.string()]),
+"recipient_name":z.string(),
+"company":z.union([z.null(),z.string()]),
+"phone":z.union([z.null(),z.string()]),
+"line1":z.string(),
+"line2":z.union([z.null(),z.string()]),
+"suburb":z.union([z.null(),z.string()]),
+"city":z.string(),
+"region":z.union([z.null(),z.string()]),
+"postcode":z.union([z.null(),z.string()]),
+"country":z.string(),
+"is_default_shipping":z.boolean(),
+"created_at":z.string(),
+"updated_at":z.string()
+}));
+const ClaimEventRowRowsSchema:z.ZodType<ClaimEventRow[]>=z.array(z.object({
+"id":z.string(),
+"order_id":z.union([z.null(),z.string()]),
+"claim_method":z.string(),
+"status":z.string(),
+"created_at":z.string()
+}));
+const OrderRowRowsSchema:z.ZodType<OrderRow[]>=z.array(z.object({
+"id":z.string(),
+"order_number":z.union([z.undefined(),z.null(),z.string()]).optional(),
+"items_snapshot":z.unknown().optional(),
+"email":z.union([z.null(),z.string()]),
+"customer_name":z.union([z.null(),z.string()]),
+"subtotal":z.union([z.string(),z.number()]),
+"currency":z.string(),
+"status":z.string(),
+"created_at":z.string()
+}));
+const VehicleSnapshotRowRowsSchema:z.ZodType<VehicleSnapshotRow[]>=z.array(z.object({
+"id":z.string(),
+"order_id":z.string(),
+"vehicle_catalog_application_id":z.union([z.null(),z.string()]),
+"customer_vehicle_id":z.union([z.null(),z.string()]),
+"make_snapshot":z.string(),
+"model_snapshot":z.string(),
+"year":z.number(),
+"created_at":z.string()
+}));
+const databaseRowSchema:z.ZodType<{ code?: unknown; message?: unknown }>=z.object({
+"code":z.unknown().optional(),
+"message":z.unknown().optional()
+});
+
 
 type CustomerProfileRow = {
   id: string;
@@ -84,10 +149,9 @@ type ClaimEventRow = {
 const orderSelect = "id,order_number,email,customer_name,subtotal,currency,status,created_at";
 const legacyOrderSelect = "id,items_snapshot,email,customer_name,subtotal,currency,status,created_at";
 
-export function createAdminCustomerDetailRepository(): AdminCustomerDetailRepository {
-  return {
-    async loadCustomerDetail(customerProfileId) {
-      const supabase = getAdminOrThrow();
+export function createAdminCustomerDetailRepository(deps:RepositoryDependencies):AdminCustomerDetailRepository{return {loadCustomerDetail:(customerProfileId)=>repositoryLoadCustomerDetail(deps,customerProfileId)};}
+async function repositoryLoadCustomerDetail(deps:RepositoryDependencies,customerProfileId:Parameters<(AdminCustomerDetailRepository)['loadCustomerDetail']>[0]):ReturnType<(AdminCustomerDetailRepository)['loadCustomerDetail']>{
+      const supabase = deps.database();
       const { data: profileData, error: profileError } = await supabase
         .from("customer_profiles")
         .select("id,auth_user_id,email,name,created_at,updated_at")
@@ -99,9 +163,30 @@ export function createAdminCustomerDetailRepository(): AdminCustomerDetailReposi
         return { profile: null, orders: [], vehicles: [], addresses: [], vehicleSnapshots: [], claimEvents: [] };
       }
 
-      const profile = mapProfile(profileData as CustomerProfileRow);
-      const [orders, vehiclesResult, addressesResult, claimEventsResult] = await Promise.all([
-        listOrdersForProfile(customerProfileId, profile.email),
+      const profile = mapProfile(CustomerProfileRowSchema.parse(profileData));
+      const [orders, vehiclesResult, addressesResult, claimEventsResult] = await loadCustomerResources(deps,customerProfileId,profile.email);
+
+      if (vehiclesResult.error) throw vehiclesResult.error;
+      if (addressesResult.error) throw addressesResult.error;
+      if (claimEventsResult.error) throw claimEventsResult.error;
+
+      const orderIds = orders.map((order) => order.id);
+      const vehicleSnapshots = await listVehicleSnapshots(deps,orderIds);
+
+      return {
+        profile,
+        orders,
+        vehicles: (VehicleRowRowsSchema.parse(vehiclesResult.data ?? [])).map(mapVehicle),
+        addresses: (AddressRowRowsSchema.parse(addressesResult.data ?? [])).map(mapAddress),
+        vehicleSnapshots,
+        claimEvents: (ClaimEventRowRowsSchema.parse(claimEventsResult.data ?? [])).map(mapClaimEvent)
+      };
+    }
+
+async function loadCustomerResources(deps:RepositoryDependencies,customerProfileId:string,email:string){
+  const supabase=deps.database();
+  return Promise.all([
+        listOrdersForProfile(deps,customerProfileId, email),
         supabase
           .from("customer_vehicles")
           .select("id,vehicle_catalog_application_id,label,make_snapshot,model_snapshot,year,source,is_default,last_used_at,created_at")
@@ -124,27 +209,10 @@ export function createAdminCustomerDetailRepository(): AdminCustomerDetailReposi
           .limit(50)
       ]);
 
-      if (vehiclesResult.error) throw vehiclesResult.error;
-      if (addressesResult.error) throw addressesResult.error;
-      if (claimEventsResult.error) throw claimEventsResult.error;
+ }
 
-      const orderIds = orders.map((order) => order.id);
-      const vehicleSnapshots = await listVehicleSnapshots(orderIds);
-
-      return {
-        profile,
-        orders,
-        vehicles: ((vehiclesResult.data ?? []) as VehicleRow[]).map(mapVehicle),
-        addresses: ((addressesResult.data ?? []) as AddressRow[]).map(mapAddress),
-        vehicleSnapshots,
-        claimEvents: ((claimEventsResult.data ?? []) as ClaimEventRow[]).map(mapClaimEvent)
-      };
-    }
-  };
-}
-
-async function listOrdersForProfile(customerProfileId: string, email: string) {
-  const supabase = getAdminOrThrow();
+async function listOrdersForProfile(deps:RepositoryDependencies,customerProfileId: string, email: string) {
+  const supabase = deps.database();
   let result: { data: unknown[] | null; error: unknown } = await supabase
     .from("orders")
     .select(orderSelect)
@@ -164,19 +232,19 @@ async function listOrdersForProfile(customerProfileId: string, email: string) {
   }
 
   if (result.error) throw result.error;
-  return ((result.data ?? []) as OrderRow[]).map(mapOrder);
+  return (OrderRowRowsSchema.parse(result.data ?? [])).map(mapOrder);
 }
 
-async function listVehicleSnapshots(orderIds: string[]) {
+async function listVehicleSnapshots(deps:RepositoryDependencies,orderIds: string[]) {
   if (!orderIds.length) return [];
-  const { data, error } = await getAdminOrThrow()
+  const { data, error } = await deps.database()
     .from("order_vehicle_snapshots")
     .select("id,order_id,vehicle_catalog_application_id,customer_vehicle_id,make_snapshot,model_snapshot,year,created_at")
     .in("order_id", orderIds)
     .order("created_at", { ascending: false });
 
   if (error) throw error;
-  return ((data ?? []) as VehicleSnapshotRow[]).map(mapVehicleSnapshot);
+  return (VehicleSnapshotRowRowsSchema.parse(data ?? [])).map(mapVehicleSnapshot);
 }
 
 function mapProfile(row: CustomerProfileRow): AdminCustomerDetailProfileRow {
@@ -263,12 +331,6 @@ function mapClaimEvent(row: ClaimEventRow): AdminCustomerDetailClaimEventRow {
 
 function isMissingOrderNumberColumnError(error: unknown) {
   if (!error || typeof error !== "object") return false;
-  const candidate = error as { code?: unknown; message?: unknown };
+  const candidate = databaseRowSchema.parse(error);
   return candidate.code === "42703" && typeof candidate.message === "string" && candidate.message.includes("order_number");
-}
-
-function getAdminOrThrow() {
-  const supabase = createSupabaseAdminClient();
-  if (!supabase) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for admin customer detail.");
-  return supabase;
 }

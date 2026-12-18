@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
+import { canonicalBrakePadName } from "./normalize-brake-pad-catalog.mjs";
 
 const defaultSourceRoot = "C:\\Users\\Sanli\\Desktop\\database\\brakepad";
 const options = readOptions(process.argv.slice(2));
@@ -71,7 +72,7 @@ for (const row of productRows) {
   productsBySku.set(sku, {
     sku,
     supplierRef: required(row["sku-supplier"], `${sku} supplier ref`),
-    title,
+    title: canonicalBrakePadName({ sku, supplierRef: row["sku-supplier"], title }),
     priceNzd,
     position,
     lengthMm,

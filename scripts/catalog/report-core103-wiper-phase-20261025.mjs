@@ -412,7 +412,7 @@ async function loadProductionSnapshot() {
   ];
   const values = await Promise.all(specs.map(([, table, columns]) => fetchAll(table, columns)));
   const output = Object.fromEntries(specs.map(([name], index) => [name, values[index]]));
-  output.tableCounts = Object.fromEntries(specs.map(([name, table], index) => [table, values[index].length]));
+  output.tableCounts = Object.fromEntries(specs.map(([, table], index) => [table, values[index].length]));
   return output;
 }
 

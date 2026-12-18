@@ -1,15 +1,17 @@
+import {success} from './helpers/result';
+import {CustomerAddressPatchSchema,parseAddressImport} from '../src/interface/account-validation';
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { createCustomerAddress } from "../lib/application/account/create-customer-address";
-import { deleteCustomerAddress } from "../lib/application/account/delete-customer-address";
-import { importLocalAddresses } from "../lib/application/account/import-local-addresses";
-import { setDefaultCustomerAddress } from "../lib/application/account/set-default-customer-address";
-import { updateCustomerAddress } from "../lib/application/account/update-customer-address";
-import type { CustomerAddressRepository } from "../lib/application/account/customer-address-repository";
-import { CustomerAddressInputSchema } from "../lib/domain/account/customer-address.schema";
-import type { CustomerAddress, CustomerAddressMutationContext } from "../lib/domain/account/customer-address.types";
+import { createCustomerAddress } from "../src/application/account";
+import { deleteCustomerAddress } from "../src/application/account";
+import { importCustomerAddresses } from "../src/application/account";
+import { setDefaultCustomerAddress } from "../src/application/account";
+import { updateCustomerAddress } from "../src/application/account";
+import type { CustomerAddressRepository } from '@/src/domain/account';
+import { CustomerAddressInputSchema } from '@/src/interface/account-validation';
+import type { CustomerAddress, CustomerAddressMutationContext } from '@/src/domain/account';
 
 const context: CustomerAddressMutationContext = {
   authUserId: "11111111-1111-4111-8111-111111111111",
@@ -56,14 +58,14 @@ test("ownership fields submitted by browser are rejected", () => {
 
 test("first created address becomes default", async () => {
   const repo = new InMemoryAddressRepository();
-  const address = await createCustomerAddress(context, addressInput("Home"), repo);
+  const address = success(await createCustomerAddress(context, CustomerAddressInputSchema.parse(addressInput("Home")), repo));
   assert.equal(address.isDefaultShipping, true);
 });
 
 test("second address does not replace default unless requested", async () => {
   const repo = new InMemoryAddressRepository();
-  const first = await createCustomerAddress(context, addressInput("Home"), repo);
-  const second = await createCustomerAddress(context, addressInput("Work"), repo);
+  const first = success(await createCustomerAddress(context, CustomerAddressInputSchema.parse(addressInput("Home")), repo));
+  const second = success(await createCustomerAddress(context, CustomerAddressInputSchema.parse(addressInput("Work")), repo));
   assert.equal(first.isDefaultShipping, true);
   assert.equal(second.isDefaultShipping, false);
   assert.equal((await repo.list(context)).filter((address) => address.isDefaultShipping).length, 1);
@@ -71,8 +73,8 @@ test("second address does not replace default unless requested", async () => {
 
 test("explicit default address unsets previous default", async () => {
   const repo = new InMemoryAddressRepository();
-  await createCustomerAddress(context, addressInput("Home"), repo);
-  const work = await createCustomerAddress(context, { ...addressInput("Work"), isDefaultShipping: true }, repo);
+  success(await createCustomerAddress(context, CustomerAddressInputSchema.parse(addressInput("Home")), repo));
+  const work = success(await createCustomerAddress(context, CustomerAddressInputSchema.parse({ ...addressInput("Work"), isDefaultShipping: true }), repo));
   const addresses = await repo.list(context);
   assert.equal(addresses.find((address) => address.id === work.id)?.isDefaultShipping, true);
   assert.equal(addresses.filter((address) => address.isDefaultShipping).length, 1);
@@ -80,9 +82,9 @@ test("explicit default address unsets previous default", async () => {
 
 test("set default address is atomic at application boundary", async () => {
   const repo = new InMemoryAddressRepository();
-  const first = await createCustomerAddress(context, addressInput("Home"), repo);
-  const second = await createCustomerAddress(context, addressInput("Work"), repo);
-  await setDefaultCustomerAddress(context, second.id, repo);
+  const first = success(await createCustomerAddress(context, CustomerAddressInputSchema.parse(addressInput("Home")), repo));
+  const second = success(await createCustomerAddress(context, CustomerAddressInputSchema.parse(addressInput("Work")), repo));
+  success(await setDefaultCustomerAddress(context, second.id, repo));
   const addresses = await repo.list(context);
   assert.equal(addresses.find((address) => address.id === first.id)?.isDefaultShipping, false);
   assert.equal(addresses.find((address) => address.id === second.id)?.isDefaultShipping, true);
@@ -90,9 +92,9 @@ test("set default address is atomic at application boundary", async () => {
 
 test("delete default address deterministically selects replacement", async () => {
   const repo = new InMemoryAddressRepository();
-  const first = await createCustomerAddress(context, addressInput("Home"), repo);
-  const second = await createCustomerAddress(context, addressInput("Work"), repo);
-  await deleteCustomerAddress(context, first.id, repo);
+  const first = success(await createCustomerAddress(context, CustomerAddressInputSchema.parse(addressInput("Home")), repo));
+  const second = success(await createCustomerAddress(context, CustomerAddressInputSchema.parse(addressInput("Work")), repo));
+  success(await deleteCustomerAddress(context, first.id, repo));
   const addresses = await repo.list(context);
   assert.equal(addresses.length, 1);
   assert.equal(addresses[0].id, second.id);
@@ -101,32 +103,32 @@ test("delete default address deterministically selects replacement", async () =>
 
 test("delete final address leaves no default", async () => {
   const repo = new InMemoryAddressRepository();
-  const first = await createCustomerAddress(context, addressInput("Home"), repo);
-  await deleteCustomerAddress(context, first.id, repo);
+  const first = success(await createCustomerAddress(context, CustomerAddressInputSchema.parse(addressInput("Home")), repo));
+  success(await deleteCustomerAddress(context, first.id, repo));
   assert.equal((await repo.list(context)).length, 0);
 });
 
 test("update address changes fields without mutating historical order snapshots", async () => {
   const repo = new InMemoryAddressRepository();
   const orderSnapshot = { shipping_address: { line1: "Old Line", city: "Auckland", postal_code: "0101" } };
-  const first = await createCustomerAddress(context, addressInput("Home"), repo);
-  await updateCustomerAddress(context, first.id, { line1: "New Line", city: "Auckland", postcode: "0101" }, repo);
+  const first = success(await createCustomerAddress(context, CustomerAddressInputSchema.parse(addressInput("Home")), repo));
+  success(await updateCustomerAddress(context, first.id, CustomerAddressPatchSchema.parse({ line1: "New Line", city: "Auckland", postcode: "0101" }), repo));
   assert.deepEqual(orderSnapshot.shipping_address, { line1: "Old Line", city: "Auckland", postal_code: "0101" });
 });
 
 test("legacy import deduplicates submitted and existing addresses", async () => {
   const repo = new InMemoryAddressRepository();
-  const result = await importLocalAddresses(
+  const result = success(await importCustomerAddresses(
     context,
-    {
+    parseAddressImport({
       addresses: [
         { label: "Home", name: "Frank", line1: "1 Queen Street", city: "Auckland", postcode: "0101", isDefault: true },
         { label: "Home duplicate", name: "Frank", line1: "1 Queen Street", city: "Auckland", postcode: "0101", isDefault: true },
         { label: "Bad", line1: "", city: "", postcode: "x" }
       ]
-    },
+    }),
     repo
-  );
+  ));
   assert.equal(result.imported, 1);
   assert.equal(result.skipped, 1);
   assert.equal(result.invalid, 1);
@@ -135,8 +137,8 @@ test("legacy import deduplicates submitted and existing addresses", async () => 
 test("repeated identical legacy import is idempotent server-side", async () => {
   const repo = new InMemoryAddressRepository();
   const payload = { addresses: [{ label: "Home", name: "Frank", line1: "1 Queen Street", city: "Auckland", postcode: "0101", isDefault: true }] };
-  const first = await importLocalAddresses(context, payload, repo);
-  const second = await importLocalAddresses(context, payload, repo);
+  const first = success(await importCustomerAddresses(context, parseAddressImport(payload), repo));
+  const second = success(await importCustomerAddresses(context, parseAddressImport(payload), repo));
   assert.equal(first.imported, 1);
   assert.equal(second.imported, 0);
   assert.equal(second.skipped, 1);

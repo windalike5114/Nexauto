@@ -31,12 +31,17 @@ test("stores TopStar and Ryco as separate identifier rows", () => {
     ["cross_reference", "Ryco", "R2591P"]
   ]);
   assert.deepEqual(prepared.identifiers.map((row) => row.is_primary), [false, false]);
-  assert.deepEqual(prepared.productNames, [{ product_id: "product-1", sku: "NOF1", name: "NexAuto Cartridge Oil Filter - NOF1" }]);
+  assert.deepEqual(prepared.productNames, [{ product_id: "product-1", sku: "NOF1", name: "NOF1 Oil Filter Cartridge Fits Holden (Interchangeable with R2591P)" }]);
 });
 
-test("keeps the canonical product name independent of supplier and cross-reference numbers", () => {
-  assert.equal(canonicalOilFilterName(sample()), "NexAuto Cartridge Oil Filter - NOF1");
-  assert.equal(canonicalOilFilterName(sample({ category: "Spin-On", supplierRef: "Z9" })), "NexAuto Spin-On Oil Filter - NOF1");
+test("keeps the original filter description between the NexAuto SKU and interchange references", () => {
+  assert.equal(canonicalOilFilterName(sample()), "NOF1 Oil Filter Cartridge Fits Holden (Interchangeable with R2591P)");
+  assert.equal(canonicalOilFilterName(sample({ category: "Spin-On", supplierRef: "Z9" })), "NOF1 Oil Filter Spin-On Fits Holden (Interchangeable with Z9)");
+  const row = sample({ supplierRef: "R2703P/R2681P" });
+  const title = "NOF1 Oil Filter Cartridge Fits Holden (Interchangeable with R2703P / R2681P)";
+  assert.equal(canonicalOilFilterName(row), title);
+  assert.equal(canonicalOilFilterName({ ...row, title }), title);
+  assert.throws(() => canonicalOilFilterName({ ...row, title: "NOF1 (Interchangeable with R2703P / R2681P)" }), /Descriptive product title is required/);
 });
 
 test("keeps a shared cross-reference as a valid many-to-many mapping", () => {
@@ -72,7 +77,7 @@ test("splits seal rings into an array", () => {
 });
 
 function sample(overrides = {}) {
-  return {
+  const row = {
     sku: "NOF1",
     topstarRef: "J-679",
     supplierRef: "R2591P",
@@ -86,4 +91,5 @@ function sample(overrides = {}) {
     sealRingSize: "Ф71.5×Ф3.5",
     ...overrides
   };
+  return { title: `${row.supplierRef} Oil Filter ${row.category} Fits ${row.brands}`, ...row };
 }

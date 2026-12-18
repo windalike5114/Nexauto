@@ -1,0 +1,1 @@
+export { OrderVehicleDetails } from './details';

@@ -8,16 +8,12 @@ export const pricingRules = {
     threePairLabel: "3-Pair Bundle Applied"
   },
   welcomeReward: {
-    amountMinor: 1000,
-    label: "Welcome Reward"
+    percentOff: 10,
+    label: "10% off welcome coupon"
   },
   shipping: {
     nzStandardMinor: 800,
     promotionalFreeShippingMinor: 0,
     label: "Promo shipping - normally NZ$8"
-  },
-  gst: {
-    inclusiveRateNumerator: 3,
-    inclusiveRateDenominator: 23
   }
-} as const;
+};

@@ -5,10 +5,12 @@ import { useState } from "react";
 
 export function BulbProductGallery({ images, title }: { images: string[]; title: string }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const activeImage = images[activeIndex] ?? images[0];
+  if (!activeImage) return null;
   return (
     <div className="space-y-3 sm:space-y-4">
       <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-black/10 bg-white shadow-panel lg:aspect-auto lg:h-[400px]">
-        <Image src={images[activeIndex]} alt={`${title} — view ${activeIndex + 1}`} fill priority className="object-contain p-3 sm:p-6" sizes="(min-width: 1024px) 50vw, 100vw" />
+        <Image src={activeImage} alt={`${title} — view ${activeIndex + 1}`} fill priority className="object-contain p-3 sm:p-6" sizes="(min-width: 1024px) 50vw, 100vw" />
       </div>
       {images.length > 1 ? (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3" aria-label="Product photos">

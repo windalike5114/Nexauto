@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createFitmentRequestGuard} from '../lib/application/fitment/public-api';
-import {allowQuotaOrigin,originVerification,quotaHash,quotaNetwork,quotaSession,quotaVehicle,type QuotaInput} from '../lib/application/fitment/shared-quota';
+import {createFitmentRequestGuard} from '@/src/infrastructure/di/quota';
+import {allowQuotaOrigin, originVerification, quotaHash, quotaNetwork, quotaSession, quotaVehicle} from '@/src/infrastructure/quota';
+import {type QuotaInput} from '@/src/domain/quota';
 import {allowedQuota,fixtureGuard,fixtureSecret} from './helpers/quota-fixture';
+import {cataloguePagePolicy} from '../src/domain/quota';
 const model='md_1234567890abcdef1234',make='mk_1234567890abcdef1234';
 const url=`https://nexautoparts.co.nz/api/vehicles/applications?makeId=${make}&modelId=${model}&year=2017`;
 const cookieOf=(headers:Headers)=>headers.get('set-cookie')!.split(';')[0];
@@ -84,7 +86,7 @@ test('production deployment host cannot evade quota; signed verification does no
 test('middleware covers catalogue SSR and prefetch but leaves checkout, account and callbacks outside quota',()=>{
   const source=readFileSync('middleware.ts','utf8');
   assert.match(source,/guardFitmentApiRequest\(request,\{requestClass:'page'\}\)/);
-  assert.match(source,/"\/parts"/);assert.match(source,/"\/bulbs"/);
+  assert.equal(cataloguePagePolicy('/parts',false).guarded,true);assert.equal(cataloguePagePolicy('/bulbs',false).guarded,true);
   assert.doesNotMatch(source,/obviousScriptClient/);
   assert.ok(source.indexOf('guardFitmentApiRequest(request')<source.indexOf('await updateSession(request)'));
 });

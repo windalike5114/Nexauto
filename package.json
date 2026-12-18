@@ -3,10 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "architecture": "node scripts/check-architecture.mjs",
+    "test:coverage:domain": "node --import tsx --import ./scripts/load-coverage-modules.mjs --test --experimental-test-coverage --test-coverage-include=src/domain/**/*.ts --test-coverage-include=lib/domain/**/*.ts --test-coverage-lines=90 --test-coverage-branches=90 --test-coverage-functions=90 --test-concurrency=2 --test-reporter=tap tests/*.test.ts tests/*.test.mjs",
+    "test:coverage:application": "node --import tsx --import ./scripts/load-coverage-modules.mjs --test --experimental-test-coverage --test-coverage-include=src/application/**/*.ts --test-coverage-include=lib/application/**/*.ts --test-coverage-lines=70 --test-coverage-branches=70 --test-coverage-functions=70 --test-concurrency=2 --test-reporter=tap tests/*.test.ts tests/*.test.mjs",
+    "verify": "npm run typecheck && npm run lint && npm test && npm run architecture && npm run test:coverage:domain && npm run test:coverage:application && npm run build",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test --test-reporter=tap --test-concurrency=2 tests/*.test.ts tests/*.test.mjs",
     "test:addresses": "node --import tsx --test tests/customer-addresses.test.ts",
     "test:account-auth": "node --import tsx --test tests/account-auth.test.ts",
     "test:account-ui": "node --import tsx --test tests/account-ui.test.ts",
@@ -101,7 +107,10 @@
     "brake-pad:strict-audit": "node scripts/catalog/audit-brake-pad-strict-20261024.mjs --report-only",
     "brake-pad:strict-audit-apply": "node scripts/catalog/audit-brake-pad-strict-20261024.mjs --apply",
     "test:brake-pad-strict-policy": "node --test --test-isolation=none tests/brake-pad-strict-policy.test.mjs tests/brake-pad-unique-first-policy.test.mjs tests/brake-pad-platform-expansion.test.mjs tests/brake-full-reference-import.test.mjs tests/catalog-part-reference-product-lines.test.mjs",
-    "wiper-commerce:check": "node scripts/fitment/check-wiper-commerce.mjs"
+    "wiper-commerce:check": "node scripts/fitment/check-wiper-commerce.mjs",
+    "test:security:postgres": "node scripts/security/verify-b3-isolated-postgres.mjs",
+    "test:security:checkout-postgres": "node scripts/security/verify-b4-isolated-postgres.mjs",
+    "test:security:inventory-postgres": "node scripts/security/verify-b7-isolated-postgres.mjs"
   },
   "dependencies": {
     "@stripe/stripe-js": "^4.10.0",

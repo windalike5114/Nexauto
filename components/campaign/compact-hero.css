@@ -1,0 +1,57 @@
+.christmas-hero-compact,
+.road-trip-compact {
+  --campaign-content-height: 21rem;
+  --campaign-space: 2rem;
+  --campaign-title-size: clamp(2rem, 3.4vw, 3rem);
+  --campaign-offer-size: 6rem;
+  --campaign-gold: #f6e6bd;
+}
+
+.christmas-hero.christmas-hero-compact .christmas-hero-inner {
+  min-height: var(--campaign-content-height);
+  padding-block: var(--campaign-space);
+  grid-template-columns: 1fr 1fr;
+}
+.christmas-hero-compact .christmas-copy {position:relative;z-index:3}
+.christmas-hero-compact .christmas-copy h1 {font-size:var(--campaign-title-size);margin:1rem 0}
+.christmas-hero-compact .christmas-discount {display:flex;align-items:center;gap:.75rem}
+.christmas-hero-compact .christmas-discount>span {font-size:.875rem;margin:0}
+.christmas-hero-compact .christmas-discount>strong {font-size:var(--campaign-offer-size)}
+.christmas-hero-compact .christmas-discount small {font-size:.6em}
+.christmas-hero-compact .christmas-discount strong>span {font-size:.4em;margin-left:.5rem}
+.christmas-hero-compact .christmas-selection {margin-top:1rem;font-size:.875rem}
+.christmas-hero-compact .christmas-actions {margin-top:1.25rem}
+.christmas-hero-compact .christmas-primary {gap:.75rem}
+.christmas-hero-compact .christmas-stage {min-height:0}
+.christmas-hero-compact .christmas-wiper {top:0;left:0;width:95%}
+.christmas-hero-compact .christmas-delivery,
+.road-trip-compact .christmas-delivery {padding:.75rem 1rem}
+.road-trip-hero.road-trip-compact .road-trip-inner {min-height:var(--campaign-content-height);padding-block:var(--campaign-space)}
+.road-trip-compact .road-trip-copy h2 {font-size:var(--campaign-title-size)}
+.road-trip-compact .road-trip-copy>p {font-size:.9375rem;line-height:1.5;margin-top:1rem}
+.road-trip-compact .road-trip-primary {margin-top:1.25rem}
+.road-trip-compact .road-trip-categories {margin-top:.5rem}
+.campaign-hero-carousel:has(.christmas-hero-compact) .campaign-hero-controls {bottom:3.5rem}
+
+@media(max-width:639px) {
+  .christmas-hero-compact,
+  .road-trip-compact {--campaign-content-height:15rem;--campaign-space:1.25rem;--campaign-title-size:1.75rem;--campaign-offer-size:3.75rem}
+  .christmas-hero.christmas-hero-compact .christmas-hero-inner {padding-inline:1rem;gap:0;grid-template-columns:1.5fr 1fr}
+  .christmas-hero-compact .christmas-backdrop {display:block;object-position:60% center}
+  .christmas-hero-compact .christmas-date {font-size:.625rem;letter-spacing:.04em;white-space:nowrap}
+  .christmas-hero-compact .christmas-copy h1 {margin:.75rem 0}
+  .christmas-hero-compact .christmas-discount {gap:.5rem}
+  .christmas-hero-compact .christmas-discount>span {font-size:.625rem}
+  .christmas-hero-compact .christmas-selection {font-size:.75rem;line-height:1.4;margin-top:.75rem}
+  .christmas-hero-compact .christmas-actions {display:none}
+  .christmas-hero-compact .christmas-stage {margin:0;align-self:stretch}
+  .christmas-hero-compact .christmas-stage-backdrop {display:none}
+  .christmas-hero-compact .christmas-wiper {top:0;left:-10%;width:120%}
+  .road-trip-hero.road-trip-compact .road-trip-inner {padding-inline:1rem;align-items:center}
+  .road-trip-compact .road-trip-copy {max-width:70%}
+  .road-trip-compact .road-trip-copy>p {font-size:.75rem;margin-top:.75rem}
+  .road-trip-compact .road-trip-primary {padding:.5rem .75rem;min-height:2.75rem;margin-top:.75rem;font-size:.75rem}
+  .road-trip-compact .road-trip-categories {display:none}
+  .campaign-hero-carousel:has(.christmas-hero-compact) .campaign-hero-controls {right:.5rem;bottom:3rem}
+  .campaign-hero-carousel:has(.christmas-hero-compact) .campaign-hero-arrow {display:none}
+}

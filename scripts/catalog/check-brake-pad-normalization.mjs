@@ -66,7 +66,7 @@ for (const row of catalog) {
     missingMappings.push({ sku: row.sku, cdb: cdbReference, db: dbReference });
   }
   const product = productById.get(variant.product_id);
-  if (product?.name !== canonicalBrakePadName({ sku: row.sku, position: row.position })) {
+  if (product?.name !== canonicalBrakePadName(row)) {
     invalidNames.push({ sku: row.sku, actual: product?.name });
   }
   const specification = specByVariantId.get(variant.id);

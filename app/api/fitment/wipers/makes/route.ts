@@ -1,5 +1,6 @@
-import { fitmentJson, guardFitmentApiRequest, hasOnlySearchParams } from "@/lib/application/fitment/public-api";
-import { listWiperFitmentMakes } from "@/lib/queries/wiper-fitment";
+import {fitmentJson, hasOnlySearchParams} from '@/src/interface/fitment';
+import {guardFitmentApiRequest} from '@/src/infrastructure/di/quota';
+import { listWiperFitmentMakes } from "@/src/infrastructure/di/wiper-fitment";
 
 const MAX_PUBLIC_MAKES = 100;
 

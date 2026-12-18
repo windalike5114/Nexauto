@@ -1,0 +1,9 @@
+Payment SVGs: https://github.com/richiehug/payment-icons
+Commit: a769945a1bd68bc71e0c4cd0c2b91b0db608e12c
+Source README permits inclusion in websites, presentations and documentation, subject to the brands' official usage guidelines.
+Files: visa, mastercard, apple-pay, google-pay
+
+Afterpay: official New Zealand merchant resource bundle, primary RGB Bondi Mint logo.
+https://www.afterpay.com/en-NZ/business/resources/marketing/logos
+https://businessgrowth.afterpay.com/rs/424-IAB-218/images/Afterpay-logos-for-businesses.zip?version=0
+Member: Afterpay-logos-for-businesses/01_Primary_Logo/01_RGB/SVG/Afterpay_Brand_Elements_Primary_Logo_RGB_Bondi_Mint.svg

@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import {normalize,enrich,seriesMatch} from './import-ryco-filter-fitments-20261025.mjs';
-import {client,all} from './review-brake-alias-groups-20261025.mjs';
+import './review-brake-alias-groups-20261025.mjs';
 import {buildPopularAliasIndex,DEFAULT_POPULAR_VEHICLE_GROUPS,popularGroupMatchesApplication} from './popular-vehicle-models.mjs';
 import {canonicalModelKey} from './wipertech-direct-matcher.mjs';
 
@@ -15,7 +15,6 @@ const read=n=>JSON.parse(fs.readFileSync(path.join(OUT,n),'utf8'));
 const unique=v=>[...new Set(v)];
 const compact=v=>String(v??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const hash=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
-const stable=rr=>hash(rr.map(r=>JSON.stringify(r)).sort());
 const group=(rr,f)=>{const m=new Map();for(const r of rr){const k=f(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r);}return m;};
 const aliases=buildPopularAliasIndex(DEFAULT_POPULAR_VEHICLE_GROUPS);
 const family=(make,model)=>aliases.get(canonicalModelKey(make,model))?.id??canonicalModelKey(make,model);

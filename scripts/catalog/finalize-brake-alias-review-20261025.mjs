@@ -3,7 +3,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {OUT,read,put,group,unique,hash} from './review-brake-alias-groups-20261025.mjs';
 import {enrich,coverage} from './process-brake-alias-review-20261025.mjs';
-import {POLICY,EVIDENCE,augmentSources,assessReviewed} from './brake-alias-review-policy-20261025.mjs';
+import { POLICY, augmentSources, assessReviewed } from './brake-alias-review-policy-20261025.mjs';
 import {family} from './brake-popular50-script-first-policy.mjs';
 const applied=read(path.join(OUT,'applied.json'));assert(applied.verified);
 const d=read(path.join(OUT,'after-snapshot.json')),plan=read(path.join(OUT,'plan.json')),catalog=read('data/brake-pads/catalog.json');

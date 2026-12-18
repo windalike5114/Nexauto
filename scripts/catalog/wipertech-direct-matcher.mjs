@@ -257,12 +257,7 @@ function uniqueFrontWithIndependentRearDecision(years, byYear, rule) {
   };
 }
 
-function completeUniquePartialDecision(years, rows, rule) {
-  if (!rows.length) return null;
-  const byYear = candidatesByYear(years, rows);
-  if (years.some((year) => !byYear.get(year)?.length)) return null;
-  return uniquePartialDecision(years, byYear, rule);
-}
+
 
 function uniquePartialDecision(years, byYear, rule) {
   const supportingRows = uniqueRows(years.flatMap((year) => byYear.get(year) ?? []));
@@ -355,7 +350,7 @@ function reviewDecision(reason, candidates, details = {}) {
   return { status: "review", reason, candidates, ...details };
 }
 
-function intersects(left, right) { for (const value of left) if (right.has(value)) return true; return false; }
+
 function groupBy(rows, keyFn) { const result = new Map(); for (const row of rows) { const key = keyFn(row); const group = result.get(key) ?? []; group.push(row); result.set(key, group); } return result; }
 function uniqueStrings(values) { return [...new Set(values.filter(Boolean).map(String))].sort(); }
 function uniqueNumbers(values) { return [...new Set(values.map(Number).filter(Number.isFinite))]; }

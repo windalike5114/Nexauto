@@ -1,4 +1,4 @@
-import type { AdminOrderDetailSectionError } from "@/lib/application/admin/admin-order-detail.types";
+import type {AdminOrderDetailSectionError} from '@/lib/domain/admin';
 
 export function AdminOrderSectionError({ error }: { error: AdminOrderDetailSectionError }) {
   return (

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CarFront, Mail, MapPin, ReceiptText, ShieldAlert, UserRound } from "lucide-react";
-import { formatMoney } from "@/lib/catalog";
-import { AdminConfigurationError, AdminForbiddenError, AdminInfrastructureError, AdminUnauthenticatedError } from "@/lib/domain/admin/admin-access.errors";
-import { AdminCustomerDetailInvalidIdError, AdminCustomerDetailNotFoundError } from "@/lib/application/admin/get-admin-customer-detail";
-import { loadAdminCustomerDetailData } from "@/lib/queries/admin";
-import type { AdminCustomerDetail } from "@/lib/application/admin/admin-customer-detail.types";
+import {formatMoney} from '@/src/interface/format';
+import { AdminConfigurationError, AdminForbiddenError, AdminInfrastructureError, AdminUnauthenticatedError } from "@/lib/domain/admin";
+import {AdminCustomerDetailInvalidIdError, AdminCustomerDetailNotFoundError} from '@/lib/domain/admin';
+import { loadAdminCustomerDetailData } from "@/src/infrastructure/di/admin-dashboard";
+import type {AdminCustomerDetail} from '@/src/interface/admin';
+import {appRoute} from '@/src/interface/navigation';
+
 
 export const dynamic = "force-dynamic";
 
@@ -25,27 +27,9 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
           Back to customers
         </Link>
 
-        <header className="rounded-xl border border-black/10 bg-white p-5 shadow-sm">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-signal">Customer Profile</p>
-              <h1 className="mt-2 text-3xl font-black">{customer.profile.name ?? "Customer"}</h1>
-              <p className="mt-2 break-all text-sm font-bold text-steel">{customer.profile.email}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Badge>{customer.profile.accountType === "registered" ? "Registered account" : "Email profile"}</Badge>
-              <Badge>Joined {formatDate(customer.profile.createdAt)}</Badge>
-            </div>
-          </div>
-        </header>
+        <CustomerProfileHeading customer={customer}/>
 
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-          <Metric label="Orders" value={String(customer.summary.orderCount)} />
-          <Metric label="Total Spent" value={formatMoney(customer.summary.totalSpent)} />
-          <Metric label="Saved Vehicles" value={String(customer.summary.savedVehicleCount)} />
-          <Metric label="Addresses" value={String(customer.summary.addressCount)} />
-          <Metric label="Claimed Orders" value={String(customer.summary.claimedOrderCount)} />
-        </section>
+        <CustomerMetrics customer={customer}/>
 
         <section className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
           <Panel title="Customer">
@@ -55,125 +39,42 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
             <ReadOnlyRow label="Latest Order" value={customer.summary.latestOrderAt ? formatDateTime(customer.summary.latestOrderAt) : "None"} />
           </Panel>
 
-          <Panel title="Recent Orders">
-            <div className="grid gap-3">
-              {customer.orders.map((order) => (
-                <Link key={order.id} href={order.detailUrl as never} className="grid gap-3 rounded-lg border border-black/10 bg-zinc-50 p-3 transition hover:-translate-y-0.5 hover:bg-white hover:shadow-sm sm:grid-cols-[120px_1fr_100px_90px] sm:items-center">
-                  <p className="font-mono text-sm font-black">{order.orderNumber}</p>
-                  <div>
-                    <p className="text-sm font-black">{order.customerName ?? order.email ?? "Customer"}</p>
-                    <p className="text-xs font-bold text-steel">{formatDateTime(order.createdAt)}</p>
-                  </div>
-                  <p className="font-black">{formatMoney(order.subtotal)}</p>
-                  <Badge>{order.status}</Badge>
-                </Link>
-              ))}
-              {customer.orders.length === 0 ? <EmptyState text="No linked orders." /> : null}
-            </div>
-          </Panel>
+          <CustomerRecentOrders customer={customer}/>
         </section>
 
         <section className="grid gap-6 xl:grid-cols-2">
-          <Panel title="Saved Vehicles">
-            <div className="grid gap-3">
-              {customer.vehicles.map((vehicle) => (
-                <div key={vehicle.id} className="rounded-lg border border-black/10 bg-zinc-50 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-black">{vehicle.displayLabel}</p>
-                      {vehicle.label ? <p className="mt-1 text-sm font-bold text-steel">{vehicle.label}</p> : null}
-                    </div>
-                    {vehicle.isDefault ? <Badge>Default</Badge> : null}
-                  </div>
-                  <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                    <SmallFact label="Source" value={vehicle.source} />
-                    <SmallFact label="Last used" value={formatDateTime(vehicle.lastUsedAt)} />
-                    <SmallFact label="Application" value={vehicle.applicationId ?? "Not recorded"} mono />
-                    <SmallFact label="Vehicle ID" value={vehicle.id} mono />
-                  </div>
-                </div>
-              ))}
-              {customer.vehicles.length === 0 ? <EmptyState text="No saved vehicles." /> : null}
-            </div>
-          </Panel>
+          <CustomerSavedVehicles customer={customer}/>
 
-          <Panel title="Addresses">
-            <div className="grid gap-3">
-              {customer.addresses.map((address) => (
-                <div key={address.id} className="rounded-lg border border-black/10 bg-zinc-50 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-black">{address.label ?? "Address"}</p>
-                      <p className="mt-1 text-sm font-bold text-steel">{address.recipientName}</p>
-                    </div>
-                    {address.isDefaultShipping ? <Badge>Default shipping</Badge> : null}
-                  </div>
-                  <p className="mt-3 text-sm font-bold leading-6 text-ink">{formatAddress(address)}</p>
-                  {address.phone ? <p className="mt-2 text-sm font-bold text-steel">{address.phone}</p> : null}
-                </div>
-              ))}
-              {customer.addresses.length === 0 ? <EmptyState text="No saved addresses." /> : null}
-            </div>
-          </Panel>
+          <CustomerAddressHistory customer={customer}/>
         </section>
 
         <section className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-          <Panel title="Vehicle History from Orders">
-            <div className="grid gap-3">
-              {customer.vehicleHistory.map((vehicle) => (
-                <Link key={vehicle.id} href={vehicle.orderDetailUrl as never} className="grid gap-3 rounded-lg border border-black/10 bg-zinc-50 p-3 transition hover:-translate-y-0.5 hover:bg-white hover:shadow-sm sm:grid-cols-[1fr_120px_120px] sm:items-center">
-                  <div>
-                    <p className="font-black">{vehicle.displayLabel}</p>
-                    <p className="mt-1 font-mono text-xs font-bold text-steel">{vehicle.vehicleApplicationId ?? "No application id"}</p>
-                  </div>
-                  <p className="font-mono text-sm font-black">{vehicle.orderNumber ?? vehicle.orderId.slice(0, 8)}</p>
-                  <p className="text-sm font-bold text-steel">{formatDate(vehicle.createdAt)}</p>
-                </Link>
-              ))}
-              {customer.vehicleHistory.length === 0 ? <EmptyState text="No order vehicle snapshots." /> : null}
-            </div>
-          </Panel>
+          <CustomerVehicleHistory customer={customer}/>
 
-          <Panel title="Order Claiming">
-            <div className="grid gap-3">
-              {customer.claimEvents.map((event) => (
-                <div key={event.id} className="rounded-lg border border-black/10 bg-zinc-50 p-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-black">{event.method.replaceAll("_", " ")}</p>
-                      <p className="mt-1 text-xs font-bold text-steel">{formatDateTime(event.createdAt)}</p>
-                    </div>
-                    <Badge>{event.status}</Badge>
-                  </div>
-                  {event.orderId ? <p className="mt-2 font-mono text-xs font-bold text-steel">{event.orderId}</p> : null}
-                </div>
-              ))}
-              {customer.claimEvents.length === 0 ? <EmptyState text="No claim events recorded." /> : null}
-            </div>
-          </Panel>
+          <CustomerClaimHistory customer={customer}/>
         </section>
       </div>
     </main>
   );
 }
 
-async function loadCustomer(id: string) {
+async function loadCustomer(id:string):Promise<{ok:true;customer:AdminCustomerDetail}|{ok:false;title:string;message:string}>{
   try {
-    return { ok: true as const, customer: await loadAdminCustomerDetailData(id) };
+    return { ok: true, customer: await loadAdminCustomerDetailData(id) };
   } catch (error) {
     if (error instanceof AdminCustomerDetailInvalidIdError) notFound();
     if (error instanceof AdminCustomerDetailNotFoundError) notFound();
     if (error instanceof AdminUnauthenticatedError) {
-      return { ok: false as const, title: "Admin sign-in required", message: "Please sign in with an admin account before opening customer details." };
+      return { ok: false, title: "Admin sign-in required", message: "Please sign in with an admin account before opening customer details." };
     }
     if (error instanceof AdminForbiddenError) {
-      return { ok: false as const, title: "Admin access required", message: "This account is not allowed to view admin customer details." };
+      return { ok: false, title: "Admin access required", message: "This account is not allowed to view admin customer details." };
     }
     if (error instanceof AdminConfigurationError) {
-      return { ok: false as const, title: "Admin configuration missing", message: "Admin access is not configured for this environment." };
+      return { ok: false, title: "Admin configuration missing", message: "Admin access is not configured for this environment." };
     }
     if (error instanceof AdminInfrastructureError) {
-      return { ok: false as const, title: "Admin service unavailable", message: "Admin access could not be verified. Please try again shortly." };
+      return { ok: false, title: "Admin service unavailable", message: "Admin access could not be verified. Please try again shortly." };
     }
     throw error;
   }
@@ -266,4 +167,161 @@ function formatAddress(address: AdminCustomerDetail["addresses"][number]) {
   ]
     .filter(Boolean)
     .join(", ");
+}
+
+
+type CustomerRecentOrdersProps={
+  customer:AdminCustomerDetail;
+};
+function CustomerRecentOrders({customer}:CustomerRecentOrdersProps){
+  return (<Panel title="Recent Orders">
+            <div className="grid gap-3">
+              {customer.orders.map((order) => (
+                <Link key={order.id} href={appRoute(order.detailUrl)} className="grid gap-3 rounded-lg border border-black/10 bg-zinc-50 p-3 transition hover:-translate-y-0.5 hover:bg-white hover:shadow-sm sm:grid-cols-[120px_1fr_100px_90px] sm:items-center">
+                  <p className="font-mono text-sm font-black">{order.orderNumber}</p>
+                  <div>
+                    <p className="text-sm font-black">{order.customerName ?? order.email ?? "Customer"}</p>
+                    <p className="text-xs font-bold text-steel">{formatDateTime(order.createdAt)}</p>
+                  </div>
+                  <p className="font-black">{formatMoney(order.subtotal)}</p>
+                  <Badge>{order.status}</Badge>
+                </Link>
+              ))}
+              {customer.orders.length === 0 ? <EmptyState text="No linked orders." /> : null}
+            </div>
+          </Panel>);
+}
+
+
+type CustomerSavedVehiclesProps={
+  customer:AdminCustomerDetail;
+};
+function CustomerSavedVehicles({customer}:CustomerSavedVehiclesProps){
+  return (<Panel title="Saved Vehicles">
+            <div className="grid gap-3">
+              {customer.vehicles.map((vehicle) => (
+                <div key={vehicle.id} className="rounded-lg border border-black/10 bg-zinc-50 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-black">{vehicle.displayLabel}</p>
+                      {vehicle.label ? <p className="mt-1 text-sm font-bold text-steel">{vehicle.label}</p> : null}
+                    </div>
+                    {vehicle.isDefault ? <Badge>Default</Badge> : null}
+                  </div>
+                  <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                    <SmallFact label="Source" value={vehicle.source} />
+                    <SmallFact label="Last used" value={formatDateTime(vehicle.lastUsedAt)} />
+                    <SmallFact label="Application" value={vehicle.applicationId ?? "Not recorded"} mono />
+                    <SmallFact label="Vehicle ID" value={vehicle.id} mono />
+                  </div>
+                </div>
+              ))}
+              {customer.vehicles.length === 0 ? <EmptyState text="No saved vehicles." /> : null}
+            </div>
+          </Panel>);
+}
+
+
+type CustomerAddressHistoryProps={
+  customer:AdminCustomerDetail;
+};
+function CustomerAddressHistory({customer}:CustomerAddressHistoryProps){
+  return (<Panel title="Addresses">
+            <div className="grid gap-3">
+              {customer.addresses.map((address) => (
+                <div key={address.id} className="rounded-lg border border-black/10 bg-zinc-50 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-black">{address.label ?? "Address"}</p>
+                      <p className="mt-1 text-sm font-bold text-steel">{address.recipientName}</p>
+                    </div>
+                    {address.isDefaultShipping ? <Badge>Default shipping</Badge> : null}
+                  </div>
+                  <p className="mt-3 text-sm font-bold leading-6 text-ink">{formatAddress(address)}</p>
+                  {address.phone ? <p className="mt-2 text-sm font-bold text-steel">{address.phone}</p> : null}
+                </div>
+              ))}
+              {customer.addresses.length === 0 ? <EmptyState text="No saved addresses." /> : null}
+            </div>
+          </Panel>);
+}
+
+
+type CustomerVehicleHistoryProps={
+  customer:AdminCustomerDetail;
+};
+function CustomerVehicleHistory({customer}:CustomerVehicleHistoryProps){
+  return (<Panel title="Vehicle History from Orders">
+            <div className="grid gap-3">
+              {customer.vehicleHistory.map((vehicle) => (
+                <Link key={vehicle.id} href={appRoute(vehicle.orderDetailUrl)} className="grid gap-3 rounded-lg border border-black/10 bg-zinc-50 p-3 transition hover:-translate-y-0.5 hover:bg-white hover:shadow-sm sm:grid-cols-[1fr_120px_120px] sm:items-center">
+                  <div>
+                    <p className="font-black">{vehicle.displayLabel}</p>
+                    <p className="mt-1 font-mono text-xs font-bold text-steel">{vehicle.vehicleApplicationId ?? "No application id"}</p>
+                  </div>
+                  <p className="font-mono text-sm font-black">{vehicle.orderNumber ?? vehicle.orderId.slice(0, 8)}</p>
+                  <p className="text-sm font-bold text-steel">{formatDate(vehicle.createdAt)}</p>
+                </Link>
+              ))}
+              {customer.vehicleHistory.length === 0 ? <EmptyState text="No order vehicle snapshots." /> : null}
+            </div>
+          </Panel>);
+}
+
+
+type CustomerClaimHistoryProps={
+  customer:AdminCustomerDetail;
+};
+function CustomerClaimHistory({customer}:CustomerClaimHistoryProps){
+  return (<Panel title="Order Claiming">
+            <div className="grid gap-3">
+              {customer.claimEvents.map((event) => (
+                <div key={event.id} className="rounded-lg border border-black/10 bg-zinc-50 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-black">{event.method.replaceAll("_", " ")}</p>
+                      <p className="mt-1 text-xs font-bold text-steel">{formatDateTime(event.createdAt)}</p>
+                    </div>
+                    <Badge>{event.status}</Badge>
+                  </div>
+                  {event.orderId ? <p className="mt-2 font-mono text-xs font-bold text-steel">{event.orderId}</p> : null}
+                </div>
+              ))}
+              {customer.claimEvents.length === 0 ? <EmptyState text="No claim events recorded." /> : null}
+            </div>
+          </Panel>);
+}
+
+
+type CustomerProfileHeadingProps={
+  customer:AdminCustomerDetail;
+};
+function CustomerProfileHeading({customer}:CustomerProfileHeadingProps){
+  return (<header className="rounded-xl border border-black/10 bg-white p-5 shadow-sm">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-signal">Customer Profile</p>
+              <h1 className="mt-2 text-3xl font-black">{customer.profile.name ?? "Customer"}</h1>
+              <p className="mt-2 break-all text-sm font-bold text-steel">{customer.profile.email}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Badge>{customer.profile.accountType === "registered" ? "Registered account" : "Email profile"}</Badge>
+              <Badge>Joined {formatDate(customer.profile.createdAt)}</Badge>
+            </div>
+          </div>
+        </header>);
+}
+
+
+type CustomerMetricsProps={
+  customer:AdminCustomerDetail;
+};
+function CustomerMetrics({customer}:CustomerMetricsProps){
+  return (<section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+          <Metric label="Orders" value={String(customer.summary.orderCount)} />
+          <Metric label="Total Spent" value={formatMoney(customer.summary.totalSpent)} />
+          <Metric label="Saved Vehicles" value={String(customer.summary.savedVehicleCount)} />
+          <Metric label="Addresses" value={String(customer.summary.addressCount)} />
+          <Metric label="Claimed Orders" value={String(customer.summary.claimedOrderCount)} />
+        </section>);
 }

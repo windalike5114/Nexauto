@@ -1,11 +1,19 @@
 import type { Metadata } from "next";
-import { CartProvider } from "@/components/cart-provider";
+import {Suspense} from 'react';
+import {CampaignBoundary} from '@/components/campaign';
+import { CartProvider } from "@/components/cart";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { VehicleSelectionBar } from "@/components/vehicle-selection-bar";
-import { WelcomeRewardWidget } from "@/components/welcome-reward-widget";
-import { VehicleContextProvider } from '@/components/vehicle-context-provider';
-import { readStoredVehicleContext } from '@/lib/server/vehicle-context';
+import {SiteBreadcrumbs} from '@/components/site-breadcrumbs';
+import { VehicleContextProvider } from '@/components/vehicle-context';
+import { readVehicleContextState } from '@/lib/server/vehicle-context';
+import { MarketingProvider } from '@/components/marketing';
+import { requestMarketingSettings } from '@/src/infrastructure/di/marketing';
+import { organizationStructuredData } from '@/src/interface/seo';
+import { SeoStructuredData } from '@/components/seo-structured-data';
+import { SiteAnalyticsObserver } from '@/components/site-analytics';
+import { StorefrontChrome } from '@/components/storefront-chrome';
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,6 +24,9 @@ export const metadata: Metadata = {
   description:
     "Find quality replacement auto parts with confidence. NexAutoParts helps New Zealand drivers choose compatible wiper blades and essential maintenance parts.",
   metadataBase: new URL("https://nexautoparts.co.nz"),
+  other: {
+    "facebook-domain-verification": "cl9lw7l98uhlhkv56hdynkjk5397pc"
+  },
   icons: {
     icon: [
       { url: "/favicon-48.png", sizes: "48x48", type: "image/png" },
@@ -29,19 +40,26 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const vehicle = await readStoredVehicleContext();
+  const bootstrap=await readVehicleContextState();
   return (
     <html lang="en">
       <body>
-        <VehicleContextProvider initialVehicle={vehicle}><CartProvider>
+        <SeoStructuredData data={organizationStructuredData()} />
+        <MarketingProvider settings={await requestMarketingSettings()}><VehicleContextProvider bootstrap={bootstrap}><CartProvider>
           <div className="min-h-screen">
-            <SiteHeader />
-            <VehicleSelectionBar />
+            <CampaignBoundary/>
+            <StorefrontChrome>
+              <SiteHeader />
+              <Suspense fallback={null}><SiteBreadcrumbs/></Suspense>
+              <VehicleSelectionBar />
+            </StorefrontChrome>
             {children}
-            <SiteFooter />
-            <WelcomeRewardWidget />
+            <StorefrontChrome>
+              <SiteFooter />
+              <SiteAnalyticsObserver />
+            </StorefrontChrome>
           </div>
-        </CartProvider></VehicleContextProvider>
+        </CartProvider></VehicleContextProvider></MarketingProvider>
       </body>
     </html>
   );

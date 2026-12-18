@@ -1,0 +1,4 @@
+# Project connection. OAuth credentials remain in the local Codex credential store.
+[mcp_servers.vercel]
+url = "https://mcp.vercel.com"
+enabled = true

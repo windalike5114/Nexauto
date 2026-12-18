@@ -1,14 +1,17 @@
+import Link from "next/link";
+import { publicPageMetadata } from "@/src/interface/seo";
 import type { Metadata } from "next";
 import { InfoPage, InfoSection } from "@/components/info-page";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   title: "Terms & Conditions",
-  description: "NexAutoParts terms and conditions covering website use, orders, pricing, payment, shipping, returns, warranty, and vehicle compatibility."
-};
+  description: "NexAutoParts terms and conditions covering website use, orders, pricing, payment, shipping, returns, warranty, and vehicle compatibility.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (
-    <InfoPage eyebrow="Terms & Conditions" title="Website terms" intro="Effective date: July 2026. By accessing or using the NexAutoParts website, you agree to these Terms & Conditions.">
+    <InfoPage title="Terms & Conditions" intro="Effective date: July 2026. By accessing or using the NexAutoParts website, you agree to these Terms & Conditions.">
       <InfoSection title="Website Use">
         <p>You agree to use the website only for lawful purposes. You must not use the website for fraudulent activity, interfere with website operation, attempt unauthorised access, upload malicious software, or misuse customer accounts.</p>
       </InfoSection>
@@ -24,6 +27,10 @@ export default function TermsPage() {
       </InfoSection>
       <InfoSection title="Consumer Rights">
         <p>Nothing in these Terms limits your rights under the Consumer Guarantees Act 1993, the Fair Trading Act 1986, or any other applicable New Zealand legislation.</p>
+      </InfoSection>
+      <InfoSection title="Privacy and Advertising Measurement">
+        <p>Our <Link href="/privacy" className="underline">Privacy Policy</Link> explains our use of cookies, Meta Pixel and Meta Conversions API, including matching information shared with Meta. Advertising measurement is on by default for visits identified as being in New Zealand, subject to saved preferences and browser privacy signals. It stays off for other or unidentified locations unless you choose to enable it.</p>
+        <p>You can change this setting through Ad preferences at the bottom of shopping pages. Advertising measurement is optional and does not affect your ability to shop or pay.</p>
       </InfoSection>
       <InfoSection title="Governing Law">
         <p>These Terms & Conditions are governed by the laws of New Zealand. Any disputes shall be subject to the exclusive jurisdiction of the New Zealand courts.</p>

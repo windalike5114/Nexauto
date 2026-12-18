@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {reviewedRule,buildPlan} from '../scripts/catalog/publish-returned-brake-results-20261025.mjs';
 import {enrich} from '../scripts/catalog/process-brake-alias-review-20261025.mjs';
+import test from 'node:test';
+
+const requiredFiles=JSON.parse(fs.readFileSync(new URL('./fixtures/brake-returned-results-20261025/required-files.json',import.meta.url),'utf8'));
+
+test('historical brake publication preserves all reviewed evidence and target accounting',()=>{
+ const missing=requiredFiles.filter(file=>!fs.existsSync(file));
+ assert.deepEqual(missing,[],'Restore the original historical evidence package; see tests/fixtures/brake-returned-results-20261025/README.md. Missing paths are listed below.');
 const d=JSON.parse(fs.readFileSync('outputs/brake-returned-results-import-20261025/before-snapshot.json'));
 const candidates=JSON.parse(fs.readFileSync('outputs/brake-returned-results-inspection-20261025/application-candidates.json'));
 const apps=new Map(enrich(d).map(a=>[a.application_id,a]));
@@ -36,3 +43,4 @@ assert.equal(plan.before.application_years,plan.projected.application_years);
 assert.equal(plan.projected.covered_application_years-plan.before.covered_application_years,61);
 assert.equal(plan.approved.length+plan.remaining.length+plan.already.length,candidates.length);
 console.log('Passed: 22 explicit approvals, evidence checks, 184 target accounting, body/engine/drive/DB negative cases, 48V body guard, unchanged denominator, +61 application-years.');
+});

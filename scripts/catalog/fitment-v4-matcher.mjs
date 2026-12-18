@@ -244,9 +244,7 @@ function noMatch(reason) {
   return { status: "none", reason, reasons: [] };
 }
 
-function reviewMatch(reason, reasons) {
-  return { status: "review", reason, reasons, confidence: 0.7 };
-}
+
 
 function publishMatch(rule, reasons, confidence) {
   return { status: "published", rule, reasons, confidence };

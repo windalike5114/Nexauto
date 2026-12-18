@@ -1,10 +1,10 @@
 "use client";
 
 import { ShoppingCart } from "lucide-react";
-import { useCart } from "./cart-provider";
+import { useCart } from "./cart";
 
 export function CartLink() {
-  const { count, openDrawer } = useCart();
+  const {lines:{count},drawer:{open:openDrawer}} = useCart();
 
   return (
     <button

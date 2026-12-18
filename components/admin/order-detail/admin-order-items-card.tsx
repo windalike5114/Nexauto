@@ -1,5 +1,6 @@
-import type { AdminOrderDetailItem } from "@/lib/application/admin/admin-order-detail.types";
-import { formatMoney } from "@/lib/catalog";
+import type {AdminOrderDetailItem} from '@/src/interface/admin';
+import {formatMoney} from '@/src/interface/format';
+import {OrderVehicleDetails} from '../order-vehicle';
 
 export function AdminOrderItemsCard({ items }: { items: AdminOrderDetailItem[] }) {
   return (
@@ -9,12 +10,15 @@ export function AdminOrderItemsCard({ items }: { items: AdminOrderDetailItem[] }
         {items.map((item) => (
           <article key={item.id} className="rounded border border-black/10 bg-zinc-50 p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
+              <div className="min-w-0">
                 <h3 className="font-black">{item.productName}</h3>
                 <p className="mt-1 font-mono text-xs font-bold text-steel">{item.sku}</p>
-                <p className="mt-2 text-sm font-bold text-steel">{formatSizeSummary(item.attributes)}</p>
-                {formatVehicleSummary(item.attributes) ? (
-                  <p className="mt-2 break-words text-sm font-bold text-ink">Vehicle: {formatVehicleSummary(item.attributes)}</p>
+                {formatSizeSummary(item.attributes) ? <p className="mt-2 text-sm font-bold text-steel">{formatSizeSummary(item.attributes)}</p> : null}
+                {item.vehicleDetails ? (
+                  <div className="mt-3 border-t border-black/10 pt-3">
+                    <p className="break-words text-sm font-semibold">{item.vehicleDetails.label}</p>
+                    <OrderVehicleDetails vehicle={item.vehicleDetails}/>
+                  </div>
                 ) : null}
               </div>
               <div className="text-left sm:text-right">
@@ -38,12 +42,6 @@ export function AdminOrderItemsCard({ items }: { items: AdminOrderDetailItem[] }
   );
 }
 
-function formatVehicleSummary(attributes: Record<string, unknown>) {
-  const base = [attributes.vehicle_year, attributes.vehicle_make, attributes.vehicle_model].filter(Boolean).join(" ");
-  const bodyChassis = attributes.vehicle_body_chassis ?? attributes.vehicle_body;
-  return [base, bodyChassis].filter(Boolean).join(" · ");
-}
-
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div>
@@ -57,5 +55,5 @@ function formatSizeSummary(attributes: Record<string, unknown>) {
   const driver = attributes.driver_length;
   const passenger = attributes.passenger_length;
   const rear = attributes.rear_length;
-  return [driver ? `Driver ${driver}` : "", passenger ? `Passenger ${passenger}` : "", rear ? `Rear ${rear}` : ""].filter(Boolean).join(" / ") || "No stored size attributes";
+  return [driver ? `Driver ${driver}` : "", passenger ? `Passenger ${passenger}` : "", rear ? `Rear ${rear}` : ""].filter(Boolean).join(" / ");
 }

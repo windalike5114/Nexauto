@@ -1,14 +1,16 @@
+import { publicPageMetadata } from "@/src/interface/seo";
 import type { Metadata } from "next";
 import { HelpCta, InfoPage, InfoSection } from "@/components/info-page";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   title: "Returns & Refunds",
-  description: "NexAutoParts returns and refunds policy for change-of-mind returns, incorrect items, damaged products, and refund processing."
-};
+  description: "NexAutoParts returns and refunds policy for change-of-mind returns, incorrect items, damaged products, and refund processing.",
+  path: "/returns",
+});
 
 export default function ReturnsPage() {
   return (
-    <InfoPage eyebrow="Returns & Refunds" title="Shop with confidence" intro="If you are not completely satisfied with your purchase, we are here to help. Please contact us before returning any product so we can guide the process.">
+    <InfoPage title="Returns & Refunds" intro="If you are not completely satisfied with your purchase, we are here to help. Please contact us before returning any product so we can guide the process.">
       <InfoSection title="Change of Mind Returns">
         <p>You may request a return within 30 days of receiving your order, provided the product has not been installed or used, remains in its original packaging, includes all accessories, is in resalable condition, and proof of purchase is provided.</p>
         <p>Return shipping costs for change-of-mind returns are the responsibility of the customer unless otherwise agreed.</p>

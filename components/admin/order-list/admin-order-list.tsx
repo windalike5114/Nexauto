@@ -1,71 +1,65 @@
-import Link from "next/link";
-import { formatMoney } from "@/lib/catalog";
-import type { AdminOrderListResult } from "@/lib/application/admin/admin-order-list.types";
-import { AdminAttentionBadge } from "@/components/admin/order-list/admin-attention-badge";
-import { AdminOrderEmpty } from "@/components/admin/order-list/admin-order-empty";
-import { AdminOrderFilters } from "@/components/admin/order-list/admin-order-filters";
-import { AdminOrderPagination } from "@/components/admin/order-list/admin-order-pagination";
-import { AdminOrderStatusBadge } from "@/components/admin/order-list/admin-order-status-badge";
+import Link from 'next/link';
+import {formatMoney,formatNewZealandDateTime} from '@/src/interface/format';
+import {buildOrderDetailHref, buildPageHref, type AdminOrderListResult, type AdminOrderListItem} from '@/src/interface/admin';
+import type {AdminOrderListQuery} from '@/lib/domain/admin';
+import {appRoute} from '@/src/interface/navigation';
+import {LinkFeedback} from '@/components/admin/interaction';
+import {AdminAttentionBadge} from './admin-attention-badge';
+import {AdminOrderEmpty} from './admin-order-empty';
+import {AdminOrderFilters} from './admin-order-filters';
+import {AdminOrderPagination} from './admin-order-pagination';
+import {AdminOrderStatusBadge} from './admin-order-status-badge';
 
-export function AdminOrderList({ result }: { result: AdminOrderListResult }) {
-  return (
-    <section className="mt-8 grid gap-4">
-      <div>
-        <h2 className="text-xl font-black">Orders</h2>
-        <p className="mt-2 text-sm font-bold leading-6 text-steel">
-          Search by order number, customer email, or customer name. Results are loaded with database pagination.
-        </p>
+const columns='xl:grid-cols-[150px_110px_minmax(0,1.2fr)_90px_100px_110px_minmax(0,1fr)_88px]';
+
+export function AdminOrderList({result}:{result:AdminOrderListResult}){
+  return <section aria-label="Order results" className="grid gap-4">
+    <AdminOrderFilters key={buildPageHref(result.activeFilters, 1)} query={result.activeFilters}/>
+    <div id="order-results" tabIndex={-1} className="scroll-mt-4">
+      {result.orders.length?<OrderTable orders={result.orders} query={result.activeFilters}/>:<AdminOrderEmpty/>}
+    </div>
+    <AdminOrderPagination pagination={result.pagination} query={result.activeFilters}/>
+  </section>;
+}
+
+function OrderTable({orders, query}:{orders:AdminOrderListItem[]; query:AdminOrderListQuery}){
+  return <div role="table" aria-label="Orders" className="overflow-hidden rounded-xl border border-black/10 bg-white">
+    <div role="rowgroup" className="sr-only xl:not-sr-only">
+      <div role="row" className={`grid gap-2 border-b border-black/10 bg-zinc-50 px-4 py-3 text-xs font-bold text-steel ${columns}`}>
+        {['Order','Date','Customer','Total','Payment','Fulfilment','Vehicle / Attention','Actions'].map(label=>
+          <span key={label} role="columnheader" className={label==='Actions'?'sr-only':''}>{label}</span>)}
       </div>
+    </div>
+    <div role="rowgroup" className="divide-y divide-black/10">{orders.map(order=><AdminOrderRow key={order.id} order={order} href={buildOrderDetailHref(order.detailUrl, query)}/>)}</div>
+  </div>;
+}
 
-      <AdminOrderFilters query={result.activeFilters} />
+function AdminOrderRow({order, href}:{order:AdminOrderListItem; href:string}){
+  return <article role="row" className={`grid grid-cols-2 gap-3 px-4 py-4 text-sm hover:bg-zinc-50 focus-within:bg-zinc-50 xl:items-start xl:gap-2 ${columns}`}>
+    <OrderCell heading="Order"><OrderLink href={href} className="break-words font-mono text-base font-bold underline decoration-black/25 underline-offset-4 hover:text-signal">{order.orderNumber}</OrderLink></OrderCell>
+    <OrderCell heading="Date"><time dateTime={order.createdAt} className="text-steel">{formatNewZealandDateTime(order.createdAt)}</time></OrderCell>
+    <OrderCell heading="Customer"><p className="font-semibold">{order.customerName??'Guest customer'}</p>
+      <p className="mt-1 break-all text-xs text-steel">{order.customerEmail??'No email'}</p><p className="mt-1 text-xs capitalize text-steel">{order.accountType}</p>
+    </OrderCell>
+    <OrderCell heading="Total"><p className="font-bold">{formatMoney(order.totalMinor/100)}</p></OrderCell>
+    <OrderCell heading="Payment"><AdminOrderStatusBadge label={order.paymentStatusLabel} tone={order.orderStatus==='paid'?'good':order.orderStatus==='failed'?'danger':'neutral'}/></OrderCell>
+    <OrderCell heading="Fulfilment"><AdminOrderStatusBadge label={order.fulfilmentStatusLabel} tone={order.fulfilmentStatus==='issue'?'danger':order.fulfilmentStatus==='fulfilled'?'good':'warning'}/></OrderCell>
+    <OrderCell heading="Vehicle / Attention"><p className="font-semibold">{order.vehicleSummary}</p>
+      {order.attentionReasons.length?<div className="mt-2"><AdminAttentionBadge reasons={order.attentionReasons}/></div>:null}
+      <p className="mt-2 text-xs text-steel">Email: {order.emailStatusLabel}</p>
+    </OrderCell>
+    <div role="cell" className="self-end xl:self-start"><OrderLink href={href} label={`Details for ${order.orderNumber}`} className="rounded bg-ink px-2.5 font-bold text-white hover:bg-black">Details</OrderLink></div>
+  </article>;
+}
 
-      {result.orders.length ? (
-        <div className="overflow-hidden rounded-xl border border-black/10 bg-white shadow-sm">
-          <div className="hidden grid-cols-[180px_150px_1.2fr_120px_140px_140px_1fr_110px] gap-3 border-b border-black/10 bg-zinc-50 px-4 py-3 text-xs font-black uppercase tracking-[0.14em] text-steel xl:grid">
-            <span>Order</span>
-            <span>Date</span>
-            <span>Customer</span>
-            <span>Total</span>
-            <span>Payment</span>
-            <span>Fulfilment</span>
-            <span>Vehicle / Attention</span>
-            <span></span>
-          </div>
-          <div className="divide-y divide-black/10">
-            {result.orders.map((order) => (
-              <article key={order.id} className="grid gap-3 px-4 py-4 text-sm xl:grid-cols-[180px_150px_1.2fr_120px_140px_140px_1fr_110px] xl:items-center">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.14em] text-steel">Order</p>
-                  <p className="mt-1 font-mono text-xl font-black leading-none text-ink">{order.orderNumber}</p>
-                  <p className="mt-1 text-xs font-bold uppercase tracking-[0.12em] text-steel">{order.accountType}</p>
-                </div>
-                <p className="font-bold text-steel">{new Date(order.createdAt).toLocaleString("en-NZ")}</p>
-                <div>
-                  <p className="font-black">{order.customerName ?? "Guest customer"}</p>
-                  <p className="mt-1 break-all text-xs font-bold text-steel">{order.customerEmail ?? "No email"}</p>
-                </div>
-                <p className="font-black">{formatMoney(order.totalMinor / 100)}</p>
-                <AdminOrderStatusBadge label={order.paymentStatusLabel} tone={order.orderStatus === "paid" ? "good" : order.orderStatus === "failed" ? "danger" : "neutral"} />
-                <AdminOrderStatusBadge label={order.fulfilmentStatusLabel} tone={order.fulfilmentStatus === "issue" ? "danger" : order.fulfilmentStatus === "fulfilled" ? "good" : "warning"} />
-                <div>
-                  <p className="font-bold text-ink">{order.vehicleSummary}</p>
-                  <div className="mt-2">
-                    <AdminAttentionBadge reasons={order.attentionReasons} />
-                  </div>
-                  <p className="mt-2 text-xs font-bold text-steel">Email: {order.emailStatusLabel}</p>
-                </div>
-                <Link href={order.detailUrl as never} className="inline-flex h-10 items-center justify-center rounded bg-ink px-4 text-sm font-black text-white hover:bg-black">
-                  Details
-                </Link>
-              </article>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <AdminOrderEmpty />
-      )}
+function OrderLink({href, label, className, children}:{href:string; label?:string; className:string; children:string}) {
+  return <Link href={appRoute(href)} aria-label={label} className={`inline-flex min-h-11 items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-signal ${className}`}>
+    {children}<LinkFeedback/>
+  </Link>;
+}
 
-      <AdminOrderPagination pagination={result.pagination} query={result.activeFilters} />
-    </section>
-  );
+function OrderCell({heading,children}:{heading:string;children:React.ReactNode}){
+  return <div role="cell" className="min-w-0">
+    <p aria-hidden className="mb-1 text-xs font-medium text-steel xl:hidden">{heading}</p>{children}
+  </div>;
 }

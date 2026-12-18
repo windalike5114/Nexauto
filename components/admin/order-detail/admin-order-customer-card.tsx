@@ -1,4 +1,4 @@
-import type { AdminOrderDetailCustomer } from "@/lib/application/admin/admin-order-detail.types";
+import type {AdminOrderDetailCustomer} from '@/src/interface/admin';
 
 export function AdminOrderCustomerCard({ customer }: { customer: AdminOrderDetailCustomer }) {
   return (
@@ -33,16 +33,22 @@ function Info({ title, children }: { title: string; children: React.ReactNode })
 
 function Address({ value }: { value: Record<string, unknown> }) {
   const lines = [
-    value.name,
+    value.recipientName ?? value.name,
     value.line1,
     value.line2,
+    value.suburb,
     value.city,
-    value.region,
-    value.postalCode ?? value.postal_code,
+    value.region ?? value.state,
+    value.postalCode ?? value.postal_code ?? value.postcode,
     value.country
   ]
     .filter(Boolean)
     .map(String);
 
-  return <p className="whitespace-pre-wrap text-sm font-bold leading-6 text-steel">{lines.join("\n") || "Not provided"}</p>;
+  return <>
+    <p className="whitespace-pre-wrap text-sm font-bold leading-6 text-steel">{lines.join("\n") || "Not provided"}</p>
+    {value.addressType==='commercial'||value.addressType==='residential'?<p className="mt-2 text-sm text-steel">{value.addressType==='commercial'?'Commercial address':'Residential address'}</p>:null}
+    {value.signatureRequired===true?<p className="mt-2 text-sm font-semibold">Signature required on delivery</p>:null}
+    {typeof value.deliveryNotes==='string'&&value.deliveryNotes.trim()?<p className="mt-3 whitespace-pre-wrap text-sm text-steel"><span className="font-bold">Delivery notes: </span>{value.deliveryNotes}</p>:null}
+  </>;
 }

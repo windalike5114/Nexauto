@@ -1,4 +1,5 @@
-import type { Product, ProductVariant } from "@/lib/types";
+import type { Product, ProductVariant } from '@/src/domain/storefront';
+import type { CommercialState } from '@/src/interface/commerce';
 
 export type OilFilterConstruction = "Cartridge" | "Spin-On" | "Unknown";
 
@@ -8,6 +9,7 @@ export type OilFilterSpecRow = {
 };
 
 export type OilFilterDetail = {
+  commercial: CommercialState;
   product: Product;
   variant: ProductVariant;
   partNumber: string;

@@ -11,18 +11,18 @@ test("Phase 5D admin actions keep central authorization and audit trail", () => 
   assert.match(actions, /requireAdminAccess\(\)/);
   assert.match(actions, /writeSystemAuditEvent/);
   assert.match(actions, /actorType: "admin"/);
-  assert.match(actions, /admin_fulfilment_updated/);
+  assert.match(readFileSync('src/application/admin-write/index.ts','utf8'), /admin_fulfilment_updated/);
   assert.match(actions, /admin_email_retry/);
   assert.match(actions, /admin_webhook_retry/);
 });
 
-test("fulfilment mutation remains bounded to existing connector fields and statuses", () => {
-  const actions = readFileSync("app/admin/actions.ts", "utf8");
-
-  assert.match(actions, /fulfilmentStatuses = new Set\(\["pending", "selected", "packed", "fulfilled", "issue"\]\)/);
-  assert.match(actions, /driver_connector/);
-  assert.match(actions, /passenger_connector/);
-  assert.match(actions, /rear_connector/);
+test("fulfilment mutation writes status and note without connector attributes", () => {
+  const actions=readFileSync('src/infrastructure/admin-write/index.ts','utf8');
+  const boundary=readFileSync('src/interface/admin-write/index.ts','utf8');
+  assert.match(boundary,/z.enum\(\['pending','selected','packed','fulfilled','issue'\]\)/);
+  assert.doesNotMatch(actions, /driver_connector/);
+  assert.doesNotMatch(actions, /passenger_connector/);
+  assert.doesNotMatch(actions, /rear_connector/);
   assert.match(actions, /connector_status/);
   assert.match(actions, /admin_note/);
   assert.doesNotMatch(actions, /tracking_number|courier|carrier|shipped_at|delivered_at/);

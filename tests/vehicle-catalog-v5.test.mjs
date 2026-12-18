@@ -4,7 +4,7 @@ import test from "node:test";
 
 const migration = fs.readFileSync(new URL("../supabase/migrations/20261024_vehicle_catalog_v5.sql", import.meta.url), "utf8");
 const importer = fs.readFileSync(new URL("../scripts/catalog/import-vehicle-library-v5.mjs", import.meta.url), "utf8");
-const query = fs.readFileSync(new URL("../lib/queries/vehicle-catalog.ts", import.meta.url), "utf8");
+const query = fs.readFileSync(new URL("../src/infrastructure/vehicle/public-catalog.ts", import.meta.url), "utf8");
 
 test("V5 schema keeps normalized source identities instead of UUID projections", () => {
   for (const table of ["makes", "models", "series", "variants", "powertrains", "engine_codes", "applications", "application_years"]) {
@@ -17,8 +17,15 @@ test("V5 schema keeps normalized source identities instead of UUID projections",
 });
 
 test("runtime catalogue query only reads the V5 schema", () => {
-  assert.match(query, /vehicle_catalog_index/);
-  assert.match(query, /vehicle_catalog_search/);
+  assert.match(query, /vehicle_catalog_makes/);
+  assert.match(query, /vehicle_catalog_models/);
+  assert.match(query, /vehicle_catalog_application_years/);
+  const applicationQuery = fs.readFileSync(new URL('../src/infrastructure/vehicle/applications.ts', import.meta.url), 'utf8');
+  assert.match(applicationQuery, /\.from\('vehicle_catalog_applications'\)/);
+  const projection = fs.readFileSync(new URL("../src/infrastructure/vehicle-data/application-data.ts", import.meta.url), "utf8");
+  for (const relation of ["application_years", "models", "makes", "series", "powertrains", "variants"]) {
+    assert.match(projection, new RegExp(`vehicle_catalog_${relation}`));
+  }
   assert.doesNotMatch(query, /NEXAUTO_V4|vehicle_fitment_applications|vehicle_generations/);
 });
 

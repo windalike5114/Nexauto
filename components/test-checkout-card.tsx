@@ -1,10 +1,10 @@
 "use client";
 
 import { ShoppingBag } from "lucide-react";
-import { useCart } from "./cart-provider";
+import { useCart } from "./cart";
 
 export function TestCheckoutCard() {
-  const { addItem } = useCart();
+  const {lines:{add:addItem}} = useCart();
 
   return (
     <article className="overflow-hidden rounded-[14px] border border-dashed border-black/20 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-panel">

@@ -36,7 +36,7 @@ for(const a of apps.filter(a=>!a.published.length)){
 }
 uncovered.sort((a,b)=>a.rank-b.rank||b.year_count-a.year_count||a.series.localeCompare(b.series));
 const cv=coverage(d),groupCoverage=cv.per_group.map(g=>({...g,missing_application_years:g.application_years-g.covered_application_years}));
-const reasonSummary=[...Map.groupBy(positionGaps,r=>`${r.position}|${r.reason}`)].map(([key,rows])=>({position:rows[0].position,reason:rows[0].reason,
+const reasonSummary=[...Map.groupBy(positionGaps,r=>`${r.position}|${r.reason}`)].map(([,rows])=>({position:rows[0].position,reason:rows[0].reason,
   applications:rows.length,application_years:rows.reduce((n,r)=>n+r.year_count,0)})).sort((a,b)=>b.application_years-a.application_years||a.position.localeCompare(b.position));
 const result={created_at:new Date().toISOString(),snapshot_at:d.completed_at,scope:'热门50车型，2000–2026，active applications',coverage:cv,
   group_coverage:groupCoverage,uncovered_applications:uncovered,position_gaps:positionGaps,reason_summary:reasonSummary,

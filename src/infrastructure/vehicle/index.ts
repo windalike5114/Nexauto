@@ -1,0 +1,1 @@
+export { makeVehicleRepository } from './repository';

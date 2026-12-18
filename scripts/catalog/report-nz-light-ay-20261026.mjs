@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 
 let source=fs.readFileSync(new URL('./report-product-knowledge-coverage.mjs',import.meta.url),'utf8');
-for(const module of ['@supabase/supabase-js','./wipertech-direct-matcher.mjs','./popular-vehicle-models.mjs']) source=source.replace(`from "${module}"`,`from "${module.startsWith('.')?new URL(module,import.meta.url).href:import.meta.resolve(module)}"`);
+for(const moduleSpecifier of ['@supabase/supabase-js','./wipertech-direct-matcher.mjs','./popular-vehicle-models.mjs']) source=source.replace(`from "${moduleSpecifier}"`,`from "${moduleSpecifier.startsWith('.')?new URL(moduleSpecifier,import.meta.url).href:import.meta.resolve(moduleSpecifier)}"`);
 source=`import { loadNZFleetIndex, resolveFamily } from '${new URL('./nz-fleet-ay-scope-20261026.mjs',import.meta.url).href}';\nconst startedAt=new Date().toISOString();\nconst fleetPromise=loadNZFleetIndex();\n`+source;
 source=source.replace('"product-knowledge-coverage-20261025"','"nz-light-ay-20261026"');
 source=source.replace('union(brakePadProduct, brakePadReferenceKnowledge)','union(brakePadProduct, brakePadDeterministicReferenceKnowledge)');

@@ -1,0 +1,24 @@
+[
+  {
+    "id": "AQUA_NHP10_1NZFXE_SPIN_ON_20261030",
+    "product_type": "oil_filter",
+    "make": "TOYOTA",
+    "models": [
+      "AQUA",
+      "PRIUS C",
+      "PRIUS"
+    ],
+    "series": [
+      "NHP10"
+    ],
+    "engine_code": "1NZFXE",
+    "allowed_references": [
+      "Z386",
+      "Z386ST"
+    ],
+    "selected_construction": "Spin-On",
+    "manufacturer_reference": "Bosch T-6 throughout DAA/6AA NHP10, 2011-2021-07",
+    "source_url": "https://www.bosch.co.jp/aa/fit-search/result.asp?fit_group=30&for_domestic=yes&maker=4&model=%E3%82%A2%E3%82%AF%E3%82%A2",
+    "verified_at": "2026-10-30"
+  }
+]

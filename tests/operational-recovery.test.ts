@@ -1,10 +1,12 @@
+import {success,failure} from './helpers/result';
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getNextRetryAt } from "../lib/config/retry-policy";
+import {getNextRetryAt} from '@/lib/domain/recovery';
 import { retryOrderConfirmationEmail } from "../lib/application/email/retry-order-confirmation-email";
-import { EmailRetryError } from "../lib/application/email/email-retry.errors";
+import {EmailRetryError} from '@/lib/domain/email';
 import { reconcileOrderPayment } from "../lib/application/reconciliation/reconcile-order-payment";
-import { assertInternalRecoveryAccess } from "../lib/application/recovery/internal-auth";
+import {makeRecoveryAccess} from '../src/interface/recovery';
+const assertInternalRecoveryAccess=makeRecoveryAccess(()=>process.env.INTERNAL_RECOVERY_SECRET??process.env.CRON_SECRET);
 import { retryStripeWebhookEvent } from "../lib/application/webhooks/retry-stripe-webhook-event";
 
 test("retry policy calculates deterministic email retry delay", () => {
@@ -20,11 +22,10 @@ test("retry policy calculates deterministic webhook retry delay", () => {
 });
 
 test("email retry rejects when no retryable email exists", async () => {
-  await assert.rejects(
-    retryOrderConfirmationEmail(
+  await assert.equal(((error) => error instanceof EmailRetryError && error.code === "EMAIL_RETRY_NOT_ELIGIBLE")(failure(await retryOrderConfirmationEmail(
       { orderId: "order-1" },
       {
-        repository: {
+        sender:{send:async()=>{throw Error("Unexpected email delivery");}},repository: {
           async claimRetryableOrderConfirmation() {
             return null;
           },
@@ -32,18 +33,15 @@ test("email retry rejects when no retryable email exists", async () => {
           async markRetryFailed() {}
         }
       }
-    ),
-    (error) => error instanceof EmailRetryError && error.code === "EMAIL_RETRY_NOT_ELIGIBLE"
-  );
+    ))),true);
 });
 
 test("email retry stops at application retry limit", async () => {
   let markedTerminal = false;
-  await assert.rejects(
-    retryOrderConfirmationEmail(
+  await assert.equal(((error) => error instanceof EmailRetryError && error.code === "EMAIL_RETRY_LIMIT_REACHED")(failure(await retryOrderConfirmationEmail(
       { orderId: "order-1" },
       {
-        repository: {
+        sender:{send:async()=>{throw Error("Unexpected email delivery");}},repository: {
           async claimRetryableOrderConfirmation() {
             return {
               emailEventId: "email-1",
@@ -70,14 +68,12 @@ test("email retry stops at application retry limit", async () => {
           }
         }
       }
-    ),
-    (error) => error instanceof EmailRetryError && error.code === "EMAIL_RETRY_LIMIT_REACHED"
-  );
+    ))),true);
   assert.equal(markedTerminal, true);
 });
 
 test("payment reconciliation returns matched when Stripe and internal order agree", async () => {
-  const result = await reconcileOrderPayment(
+  const result = success(await reconcileOrderPayment(
     { orderId: "order-1" },
     {
       repository: {
@@ -103,12 +99,12 @@ test("payment reconciliation returns matched when Stripe and internal order agre
         }
       }
     }
-  );
+  ));
   assert.equal(result.status, "matched");
 });
 
 test("payment reconciliation flags Stripe paid/internal pending for manual review", async () => {
-  const result = await reconcileOrderPayment(
+  const result = success(await reconcileOrderPayment(
     { orderId: "order-1" },
     {
       repository: {
@@ -134,12 +130,12 @@ test("payment reconciliation flags Stripe paid/internal pending for manual revie
         }
       }
     }
-  );
+  ));
   assert.equal(result.status, "manual_review_required");
 });
 
 test("payment reconciliation detects amount mismatch", async () => {
-  const result = await reconcileOrderPayment(
+  const result = success(await reconcileOrderPayment(
     { orderId: "order-1" },
     {
       repository: {
@@ -165,12 +161,12 @@ test("payment reconciliation detects amount mismatch", async () => {
         }
       }
     }
-  );
+  ));
   assert.equal(result.status, "mismatch");
 });
 
 test("payment reconciliation detects currency mismatch", async () => {
-  const result = await reconcileOrderPayment(
+  const result = success(await reconcileOrderPayment(
     { orderId: "order-1" },
     {
       repository: {
@@ -196,7 +192,7 @@ test("payment reconciliation detects currency mismatch", async () => {
         }
       }
     }
-  );
+  ));
   assert.equal(result.status, "mismatch");
 });
 
@@ -224,8 +220,7 @@ test("internal recovery endpoint accepts matching bearer secret", () => {
 
 test("webhook retry rejects non-retryable event before Stripe retrieval", async () => {
   let retrieved = false;
-  await assert.rejects(
-    retryStripeWebhookEvent(
+  await assert.equal((await retryStripeWebhookEvent(
       { stripeEventId: "evt_1" },
       {
         recovery: {
@@ -244,7 +239,6 @@ test("webhook retry rejects non-retryable event before Stripe retrieval", async 
         customers: {} as never,
         emails: {} as never
       }
-    )
-  );
+    )).ok,false);
   assert.equal(retrieved, false);
 });

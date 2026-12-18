@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { validateCheckoutRequest } from "../lib/application/checkout/checkout.adapters";
-import { PricingDiscountLineSchema, PricingResultSchema } from "../lib/domain/pricing/pricing.schema";
-import { OrderDraftSchema, OrderStatusSchema } from "../lib/domain/orders/order.schema";
+import { validateCheckoutRequest } from '@/src/interface/commerce-validation';
+import { PricingDiscountLineSchema, PricingResultSchema } from '@/src/interface/commerce-validation';
+import { OrderDraftSchema, OrderStatusSchema } from '@/src/interface/commerce-validation';
 
 const validPayload = {
   items: [
@@ -297,11 +297,13 @@ test("existing CartProvider checkout payload remains compatible", () => {
   assert.equal(result.data.legacyItems[0].price, 59.99);
 });
 
-test("Geoapify address autocomplete keeps API key server side and restricts to NZ", () => {
+test("Addy address autocomplete keeps credentials server side and uses the NZ API", () => {
   const checkoutPage = readFileSync("app/checkout/page.tsx", "utf8");
   const route = readFileSync("app/api/address/autocomplete/route.ts", "utf8");
 
-  assert.doesNotMatch(checkoutPage, /NEXT_PUBLIC_GEOAPIFY|api\.geoapify\.com/);
-  assert.match(route, /process\.env\.GEOAPIFY_API_KEY/);
-  assert.match(route, /countrycode:nz/);
+  assert.doesNotMatch(checkoutPage, /NEXT_PUBLIC_ADDY|api-nz\.addysolutions\.com/);
+  assert.match(readFileSync("src/infrastructure/di/address-search/index.ts", "utf8"), /process\.env\.ADDY_API_KEY/);
+  assert.match(readFileSync("src/infrastructure/di/address-search/index.ts", "utf8"), /process\.env\.ADDY_API_SECRET/);
+  assert.match(route, /di\/address-search/);
+  assert.match(readFileSync("src/infrastructure/address-search/index.ts", "utf8"), /api-nz\.addysolutions\.com/);
 });

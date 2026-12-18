@@ -1,9 +1,8 @@
-import type { AdminAttentionReason } from "@/lib/application/admin/admin-order-list.types";
+import type {AdminAttentionReason} from '@/lib/domain/admin';
 
 const labels: Record<AdminAttentionReason, string> = {
   fulfilment_issue: "Fulfilment issue",
   missing_fulfilment: "Missing fulfilment",
-  missing_adapter: "Adapter required",
   email_failed: "Email failed",
   stale_pending: "Stale pending"
 };

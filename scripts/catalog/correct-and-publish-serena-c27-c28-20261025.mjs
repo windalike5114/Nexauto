@@ -14,7 +14,7 @@ const PIAA_C28 = "https://www.piaa.co.jp/wp/wp-content/uploads/2025/04/2025_SLIM
 loadEnv(path.join(ROOT, ".env.local"));
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
-const [makes, models, series, variants, applications, years, fitments, configurations, configurationBlades, wiperSets] = await Promise.all([
+const [makes, models, series, , applications, years, fitments, configurations, configurationBlades, wiperSets] = await Promise.all([
   fetchAll("vehicle_catalog_makes", "*"),
   fetchAll("vehicle_catalog_models", "*"),
   fetchAll("vehicle_catalog_series", "*"),
@@ -160,13 +160,13 @@ if (APPLY) {
   }
 }
 
-const verification = APPLY ? await verify(report) : null;
+const verification = APPLY ? await verify() : null;
 const result = { ...report, backup_dir, verification };
 const resultPath = path.join(OUT, APPLY ? "applied.json" : "report.json");
 fs.writeFileSync(resultPath, JSON.stringify(result, null, 2));
 console.log(JSON.stringify({ resultPath, backup_dir, totals: report.totals, verification }, null, 2));
 
-async function verify(current) {
+async function verify() {
   const currentApps = await selectIn("vehicle_catalog_applications", "application_id", affectedIds);
   const currentYears = await selectIn("vehicle_catalog_application_years", "application_id", affectedIds);
   const currentFitments = await selectIn("vehicle_catalog_wiper_fitments", "application_id", publication.map((row) => row.application_id));

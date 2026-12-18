@@ -1,57 +1,70 @@
+import {ChevronDown} from "lucide-react";
 import { BrakePadProductGallery } from "@/components/brake-pad-product-gallery";
 import { BrakePadPurchase } from "@/components/brake-pad-purchase";
 import {
   formatBrakePadDimension,
-  splitBrakePadDisplayTitle,
   type BrakePadDetail,
   type BrakePadFitment
 } from "@/lib/brake-pad";
-import { formatMoney } from "@/lib/catalog";
-import { getProductFitmentStatusForVehicle, type ProductVehicleFitmentStatus } from "@/lib/queries/vehicle-product-fitment";
-import { readStoredVehicleContext } from "@/lib/server/vehicle-context";
+import {CampaignProductPrice,CampaignBadge} from '@/components/campaign';
+import type { ProductVehicleView } from '@/src/interface/product-detail';
+import { productStructuredData } from '@/src/interface/seo';
+import { SeoStructuredData } from './seo-structured-data';
+import {productCrossReferences} from '@/src/domain/catalogue';
+import {ProductCrossReferences} from './product-cross-references';
+import { MarketingEventTracker } from './marketing';
+import { marketingProduct } from '@/src/domain/marketing';
+import { catalogueDisplayTitle } from '@/src/interface/catalogue';
 
-export async function BrakePadProductView({ detail }: { detail: BrakePadDetail }) {
-  const vehicle = await readStoredVehicleContext();
-  const vehicleLabel = vehicle ? [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") : "";
-  const vehicleDetail = vehicle ? [vehicle.chassis, vehicle.bodyConfiguration, vehicle.engine].filter(Boolean).join(" · ") : "";
-  let vehicleFitmentStatus: ProductVehicleFitmentStatus | "not-selected" = "not-selected";
-  if (vehicle) {
-    try {
-      vehicleFitmentStatus = await getProductFitmentStatusForVehicle(detail.partNumber, {
-        makeId: vehicle.makeId,
-        modelId: vehicle.modelId,
-        year: Number(vehicle.year),
-        applicationId: vehicle.applicationId,
-        applicationIds: vehicle.applicationIds,
-        variantGroup: vehicle.variantGroup
-      });
-    } catch {
-      vehicleFitmentStatus = "unavailable";
-    }
-  }
-  const displayTitle = splitBrakePadDisplayTitle(detail.title);
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
+type ProductViewProps = { detail: BrakePadDetail; context: ProductVehicleView };
+
+export function BrakePadProductView({ detail,context }: ProductViewProps) {
+  return <main>
+    <MarketingEventTracker event={marketingProduct(detail.partNumber,detail.variant.price)}/>
+    <BrakePadStructuredData detail={detail} />
+    <BrakePadOverview detail={detail} context={context} />
+    <BrakePadSpecifications detail={detail} />
+  </main>;
+}
+
+function BrakePadStructuredData({detail}:{detail:BrakePadDetail}) {
+  const jsonLd = productStructuredData({
     name: detail.title,
     sku: detail.partNumber,
     category: "Brake Pads",
-    image: [`https://nexautoparts.co.nz${detail.imageUrl}`],
+    path: `/brake-pads/${encodeURIComponent(detail.partNumber)}`,
+    images: [detail.imageUrl],
     description: detail.title,
-    offers: {
-      "@type": "Offer",
-      priceCurrency: "NZD",
-      price: detail.variant.price,
-      availability: "https://schema.org/OutOfStock"
-    }
-  };
+    price: detail.variant.price,
+    
+    purchasable: detail.commercial.purchasable,
+    inventoryQuantity: detail.commercial.inventoryQuantity,
+  });
+  return <SeoStructuredData data={jsonLd} />;
+}
 
-  return (
-    <main>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+function BrakePadHeading({detail}:{detail:BrakePadDetail}) {
+  const displayTitle=catalogueDisplayTitle(detail.title,'brakes');
+  return (<header>
+            
+            <h1 className="text-2xl font-black leading-tight text-ink sm:text-4xl">{displayTitle.title}</h1>
+            {displayTitle.subtitle ? (
+              <p className="mt-2 text-sm font-normal leading-6 text-steel sm:text-base">{displayTitle.subtitle}</p>
+            ) : null}
+            <div className="mt-3 space-y-0.5 text-sm font-bold text-steel">
+              <p>SKU: {detail.partNumber}</p>
+              <ProductCrossReferences values={productCrossReferences(detail.partNumber,[detail.supplierRef])}/>
+            </div>
+            <div className="mt-4">
+              <CampaignProductPrice product={{...detail.variant,category:'brake-pad'}}/>
+            </div>
+          </header>);
+}
 
-      <section className="mx-auto grid max-w-7xl gap-5 px-4 py-5 sm:px-6 sm:py-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8 lg:px-8">
-        <div className="space-y-4 lg:sticky lg:top-28 lg:self-start">
+function BrakePadOverview({detail,context}:ProductViewProps) {
+  const {vehicle,vehicleLabel,vehicleDetail,vehicleFitmentStatus,vehicleFitmentCondition}=context;
+  return (<section className="mx-auto grid max-w-7xl gap-5 px-4 py-5 sm:px-6 sm:py-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8 lg:px-8">
+        <div className="relative space-y-4 lg:sticky lg:top-28 lg:self-start"><CampaignBadge product={{category:'brake-pad'}}/>
           <BrakePadProductGallery
             items={[{ src: detail.imageUrl, alt: `${detail.title} product view`, label: "Product photo" }]}
             illustrative={detail.imageIsIllustrative}
@@ -59,37 +72,28 @@ export async function BrakePadProductView({ detail }: { detail: BrakePadDetail }
         </div>
 
         <section className="space-y-4">
-          <header>
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-signal sm:text-sm sm:tracking-[0.18em]">Brake Pads</p>
-            <h1 className="mt-2 text-2xl font-black leading-tight text-ink sm:mt-3 sm:text-4xl">{displayTitle.title}</h1>
-            {displayTitle.fitmentSubtitle ? (
-              <p className="mt-2 text-xl font-black leading-snug text-steel sm:text-3xl">{displayTitle.fitmentSubtitle}</p>
-            ) : null}
-            <div className="mt-3 space-y-0.5 text-sm font-bold text-steel">
-              <p>SKU: {detail.partNumber}</p>
-            </div>
-            <div className="mt-4">
-              <p className="text-3xl font-black sm:text-4xl">{formatMoney(detail.variant.price)}</p>
-            </div>
-          </header>
+          <BrakePadHeading detail={detail} />
 
           <BrakePadPurchase
             detail={detail}
             vehicleFitmentStatus={vehicleFitmentStatus}
+            vehicleFitmentCondition={vehicleFitmentCondition}
             vehicleLabel={[vehicleLabel, vehicleDetail].filter(Boolean).join(" · ")}
             vehicle={vehicle}
           />
         </section>
-      </section>
+      </section>);
+}
 
-      <section className="border-t border-black/10 bg-white">
+function BrakePadSpecifications({detail}:{detail:BrakePadDetail}) {
+  return (<section className="border-t border-black/10 bg-white">
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <div className="mb-4">
             <h2 className="text-2xl font-black sm:text-3xl">Product Specifications</h2>
           </div>
 
           <div className="divide-y divide-black/10 overflow-hidden rounded-lg border border-black/10 bg-white">
-            <AccordionItem title={`Dimensions and fitment · ${detail.partNumber}`} open>
+            <AccordionItem title="Dimensions and fitment" open>
               <p className="mb-5">{detail.packDescription}</p>
               <DimensionsTable detail={detail} />
               <FitmentTable fitments={detail.fitments} />
@@ -108,17 +112,15 @@ export async function BrakePadProductView({ detail }: { detail: BrakePadDetail }
             </AccordionItem>
           </div>
         </div>
-      </section>
-    </main>
-  );
+      </section>);
 }
 
 function DimensionsTable({ detail }: { detail: BrakePadDetail }) {
-  const dimensions = [
+  const dimensions: Array<[string,number|null|undefined]> = [
     ["Length", detail.lengthMm],
     ["Width", detail.widthMm],
     ["Thickness", detail.thicknessMm]
-  ] as const;
+  ];
 
   return (
     <section aria-labelledby="brake-pad-dimensions">
@@ -173,9 +175,9 @@ function FitmentTable({ fitments }: { fitments: BrakePadFitment[] }) {
 function AccordionItem({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) {
   return (
     <details className="group p-5" open={open}>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-black">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-black">
         {title}
-        <span className="text-signal transition group-open:rotate-45">+</span>
+        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-steel transition-transform group-open:rotate-180"/>
       </summary>
       <div className="mt-4 text-sm font-bold leading-7 text-steel">{children}</div>
     </details>

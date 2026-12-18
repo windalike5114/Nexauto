@@ -1,4 +1,4 @@
-import type { AdminOrderDetailWarning } from "@/lib/application/admin/admin-order-detail.types";
+import type {AdminOrderDetailWarning} from '@/src/interface/admin';
 
 export function AdminOrderAttentionCard({ warnings }: { warnings: AdminOrderDetailWarning[] }) {
   if (!warnings.length) {

@@ -1,10 +1,6 @@
-import {
-  fitmentJson,
-  guardFitmentApiRequest,
-  hasOnlySearchParams,
-  parseFitmentId
-} from "@/lib/application/fitment/public-api";
-import { listWiperFitmentModels } from "@/lib/queries/wiper-fitment";
+import {fitmentJson, hasOnlySearchParams, parseFitmentId} from '@/src/interface/fitment';
+import {guardFitmentApiRequest} from '@/src/infrastructure/di/quota';
+import { listWiperFitmentModels } from "@/src/infrastructure/di/wiper-fitment";
 
 const MAX_PUBLIC_MODELS = 250;
 

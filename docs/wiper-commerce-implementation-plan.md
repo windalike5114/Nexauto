@@ -1,5 +1,7 @@
 # Wiper Commerce Implementation Plan
 
+Current policy (2026-10-30, supersedes the connector-selection and connector-stock sections below): nullable front/rear connector values belong to each application-to-wiper-configuration mapping in vehicle_catalog_wiper_fitments, not to the generic vehicle application table. They have no separate stock, positions or fulfilment selection step. Current stock requirements include blade lengths only. Historical order snapshots remain read-only. See docs/b5-fitment-unification.md for the additive migration and local verification boundary.
+
 ## Direction
 
 NexAuto is moving from a broad MVP catalog into a focused wiper tool-store. The core customer promise is:

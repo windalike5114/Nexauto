@@ -1,0 +1,48 @@
+.campaign-hero-carousel {position:relative;background:#153e33}
+.campaign-hero-slides {display:grid}
+.campaign-hero-slide {grid-area:1 / 1;min-width:0;visibility:hidden;opacity:0;transition:opacity .25s ease}
+.campaign-hero-slide.is-active {visibility:visible;opacity:1}
+.campaign-hero-slide>.christmas-hero {display:flex;flex-direction:column;height:100%}
+.campaign-hero-slide .christmas-main {flex:1}
+.campaign-hero-controls {position:absolute;right:32px;bottom:76px;z-index:5;display:flex;gap:2px;padding:2px;border:1px solid #ffffff55;border-radius:999px;background:#12372ce6;color:#fff}
+.campaign-hero-controls button {display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%}
+.campaign-hero-controls button:hover {background:#ffffff20}
+.campaign-hero-controls button:focus-visible {outline:3px solid #f6e6bd;outline-offset:2px}
+.campaign-hero-controls button>span {height:5px;width:16px;border-radius:99px;background:#ffffff66}
+.campaign-hero-controls button[aria-pressed=true]>span {width:26px;background:#f6e6bd}
+.campaign-hero-arrow {position:absolute;top:calc(50% - 27px);z-index:5;display:flex;align-items:center;justify-content:center;width:44px;height:44px;transform:translateY(-50%);border:1px solid #ffffff66;border-radius:50%;background:#12372cb3;color:#fff}
+.campaign-hero-arrow.is-previous {left:12px}
+.campaign-hero-arrow.is-next {right:12px}
+.campaign-hero-arrow:hover {background:#12372ce6}
+.campaign-hero-arrow:focus-visible {outline:3px solid #f6e6bd;outline-offset:3px}
+@media(min-width:640px) {.campaign-hero-carousel .christmas-hero-inner,.campaign-hero-carousel .road-trip-inner {padding-left:72px;padding-right:72px}}
+.road-trip-hero {position:relative;isolation:isolate;display:flex;flex-direction:column;height:100%;color:#fff;background:#153e33}
+.road-trip-backdrop {z-index:-2;object-fit:cover;object-position:center}
+.road-trip-hero:before {position:absolute;inset:0;z-index:-1;content:'';background:linear-gradient(90deg,#102e26f0,#102e2670 49%,#102e2600 76%)}
+.road-trip-inner {display:flex;align-items:center;flex:1;width:100%;max-width:1280px;min-height:580px;margin:auto;padding:54px 32px 60px}
+.road-trip-copy {max-width:510px}
+.road-trip-copy h2 {font-size:clamp(3.75rem,6.1vw,5.25rem);font-weight:900;line-height:.95;letter-spacing:-.055em}
+.road-trip-copy>p {max-width:29rem;margin-top:24px;font-size:1.125rem;line-height:1.65;color:#fff}
+.road-trip-primary {display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;margin-top:28px;padding:12px 22px;border-radius:6px;background:#f6e6bd;color:#123e32;font-weight:800}
+.road-trip-primary:hover {background:#fff5dc}
+.road-trip-categories {display:grid;grid-template-columns:repeat(4,max-content);gap:0 20px;margin-top:20px}
+.road-trip-categories a {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-bottom:1px solid #ffffff45;font-size:.9375rem;font-weight:600}
+.road-trip-categories a:hover {color:#f6e6bd}
+.road-trip-hero a:focus-visible {outline:3px solid #f6e6bd;outline-offset:4px}
+@media(min-width:1440px) {.road-trip-inner {min-height:600px}}
+@media(max-width:1023px) {.road-trip-inner {min-height:540px;padding:40px 24px 100px}}
+@media(max-width:639px) {
+  .campaign-hero-controls {right:20px;bottom:66px}
+  .campaign-hero-arrow {top:72%}
+  .campaign-hero-arrow.is-previous {left:8px}
+  .campaign-hero-arrow.is-next {right:8px}
+  .road-trip-inner {align-items:flex-start;padding:40px 20px 120px}
+  .road-trip-copy {max-width:100%}
+  .road-trip-copy h2 {font-size:4rem}
+  .road-trip-copy>p {max-width:25ch;font-size:1rem;line-height:1.65}
+  .road-trip-backdrop {object-position:72% center}
+  .road-trip-hero:before {background:linear-gradient(180deg,#102e26f0,#102e26a6 65%,#102e2633)}
+  .road-trip-primary {max-width:100%;padding:12px 18px;font-size:.9375rem}
+  .road-trip-categories {grid-template-columns:1fr 1fr;gap:0 24px;max-width:360px}
+}
+@media(prefers-reduced-motion:reduce) {.campaign-hero-slide {transition:none}}

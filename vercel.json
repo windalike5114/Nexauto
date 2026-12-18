@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/internal/ops/monitor",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/internal/checkout-followup",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/internal/meta-capi",
+      "schedule": "*/5 * * * *"
+    }
+  ],
+  "regions": [
+    "hnd1"
+  ]
+}

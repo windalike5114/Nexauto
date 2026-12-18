@@ -1,18 +1,123 @@
-import type {
-  AdminOrderDetailAuditEventRow,
-  AdminOrderDetailEmailEventRow,
-  AdminOrderDetailFulfilmentRow,
-  AdminOrderDetailItemRow,
-  AdminOrderDetailOrderRow,
-  AdminOrderDetailRepository,
-  AdminOrderDetailSectionError,
-  AdminOrderDetailVehicleSnapshotRow,
-  AdminOrderDetailWebhookEventRow
-} from "@/lib/application/admin/admin-order-detail.types";
+import type {SupabaseClient} from '@supabase/supabase-js';
+type RepositoryDependencies={database:()=>SupabaseClient};
+import type {AdminOrderDetailAuditEventRow, AdminOrderDetailEmailEventRow, AdminOrderDetailFulfilmentRow, AdminOrderDetailItemRow, AdminOrderDetailOrderRow, AdminOrderDetailRepository, AdminOrderDetailSectionError, AdminOrderDetailVehicleSnapshotRow, AdminOrderDetailWebhookEventRow} from '@/lib/domain/admin';
 import { getOrderNumberFromSnapshot } from "@/lib/order-number";
-import { createSupabaseAdminClient } from "@/lib/supabase";
 
-type SupabaseClient = NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
+import {z} from 'zod';
+const OrderRowSchema:z.ZodType<OrderRow>=z.object({
+"id":z.string(),
+"order_number":z.union([z.undefined(),z.null(),z.string()]).optional(),
+"email":z.union([z.null(),z.string()]),
+"customer_name":z.union([z.null(),z.string()]),
+"customer_profile_id":z.union([z.null(),z.string()]),
+"subtotal":z.union([z.string(),z.number()]),
+"currency":z.string(),
+"status":z.string(),
+"created_at":z.string(),
+"updated_at":z.union([z.null(),z.string()]),
+"stripe_session_id":z.union([z.null(),z.string()]),
+"stripe_payment_intent_id":z.union([z.null(),z.string()]),
+"shipping_address":z.union([z.null(),z.record(z.string(),z.unknown())]),
+"billing_address":z.union([z.null(),z.record(z.string(),z.unknown())]),
+"items_snapshot":z.unknown(),
+"pricing_snapshot":z.unknown().optional(),
+"reward_state":z.unknown().optional()
+});
+const ItemRowRowsSchema:z.ZodType<ItemRow[]>=z.array(z.object({
+"id":z.string(),
+"order_id":z.string(),
+"product_id":z.union([z.null(),z.string()]),
+"variant_id":z.union([z.null(),z.string()]),
+"sku":z.string(),
+"product_name":z.string(),
+"attributes":z.union([z.null(),z.record(z.string(),z.unknown())]),
+"qty":z.number(),
+"unit_price":z.union([z.string(),z.number()]),
+"line_subtotal":z.union([z.null(),z.string(),z.number()]),
+"line_discount":z.union([z.null(),z.string(),z.number()]),
+"line_total":z.union([z.string(),z.number()]),
+"vehicle_catalog_application_id":z.union([z.null(),z.string()]),
+"wiper_set_id":z.union([z.null(),z.string()]),
+"source_line_key":z.union([z.undefined(),z.null(),z.string()]).optional(),
+"vehicle_snapshot":z.union([z.null(),z.record(z.string(),z.unknown())]),
+"product_snapshot":z.union([z.null(),z.record(z.string(),z.unknown())]),
+"created_at":z.union([z.null(),z.string()])
+}));
+const VehicleRowRowsSchema:z.ZodType<VehicleRow[]>=z.array(z.object({
+"id":z.string(),
+"order_id":z.string(),
+"vehicle_catalog_application_id":z.union([z.null(),z.string()]),
+"customer_vehicle_id":z.union([z.null(),z.string()]),
+"make_snapshot":z.union([z.null(),z.string()]),
+"model_snapshot":z.union([z.null(),z.string()]),
+"year":z.union([z.null(),z.number()]),
+"start_raw":z.union([z.null(),z.string()]),
+"end_raw":z.union([z.null(),z.string()]),
+"created_at":z.union([z.null(),z.string()])
+}));
+const FulfilmentRowRowsSchema:z.ZodType<FulfilmentRow[]>=z.array(z.object({
+"id":z.string(),
+"order_id":z.string(),
+"order_item_id":z.union([z.null(),z.string()]),
+"vehicle_catalog_application_id":z.union([z.null(),z.string()]),
+"wiper_set_id":z.union([z.null(),z.string()]),
+"driver_length_in":z.union([z.null(),z.string(),z.number()]),
+"passenger_length_in":z.union([z.null(),z.string(),z.number()]),
+"rear_length_in":z.union([z.null(),z.string(),z.number()]),
+"driver_connector":z.union([z.null(),z.string()]),
+"passenger_connector":z.union([z.null(),z.string()]),
+"rear_connector":z.union([z.null(),z.string()]),
+"connector_status":z.string(),
+"admin_note":z.union([z.null(),z.string()]),
+"created_at":z.union([z.null(),z.string()]),
+"updated_at":z.union([z.null(),z.string()])
+}));
+const EmailRowRowsSchema:z.ZodType<EmailRow[]>=z.array(z.object({
+"id":z.string(),
+"type":z.string(),
+"recipient":z.string(),
+"subject":z.union([z.null(),z.string()]),
+"status":z.string(),
+"error_code":z.union([z.null(),z.string()]),
+"resend_email_id":z.union([z.null(),z.string()]),
+"dedupe_key":z.union([z.null(),z.string()]),
+"order_id":z.union([z.null(),z.string()]),
+"attempt_count":z.union([z.null(),z.number()]),
+"next_retry_at":z.union([z.null(),z.string()]),
+"last_error_summary":z.union([z.null(),z.string()]),
+"created_at":z.string(),
+"sent_at":z.union([z.null(),z.string()]),
+"updated_at":z.union([z.null(),z.string()])
+}));
+const WebhookRowRowsSchema:z.ZodType<WebhookRow[]>=z.array(z.object({
+"id":z.string(),
+"stripe_event_id":z.string(),
+"event_type":z.string(),
+"status":z.string(),
+"attempt_count":z.number(),
+"first_received_at":z.string(),
+"last_attempted_at":z.union([z.null(),z.string()]),
+"processed_at":z.union([z.null(),z.string()]),
+"related_order_id":z.union([z.null(),z.string()]),
+"stripe_session_id":z.union([z.null(),z.string()]),
+"stripe_payment_intent_id":z.union([z.null(),z.string()]),
+"error_summary":z.union([z.null(),z.string()]),
+"retryable":z.union([z.null(),z.literal(false),z.literal(true)])
+}));
+const AuditRowRowsSchema:z.ZodType<AuditRow[]>=z.array(z.object({
+"id":z.string(),
+"event_type":z.string(),
+"entity_type":z.string(),
+"entity_id":z.string(),
+"actor_type":z.string(),
+"actor_id":z.union([z.null(),z.string()]),
+"summary":z.string(),
+"metadata":z.union([z.null(),z.record(z.string(),z.unknown())]),
+"created_at":z.string()
+}));
+
+
+
 
 type OrderRow = {
   id: string;
@@ -137,10 +242,9 @@ const orderSelect =
 const legacyOrderSelect =
   "id,email,customer_name,customer_profile_id,subtotal,currency,status,created_at,updated_at,stripe_session_id,stripe_payment_intent_id,shipping_address,billing_address,items_snapshot";
 
-export function createAdminOrderDetailRepository(): AdminOrderDetailRepository {
-  return {
-    async loadOrderDetail(orderId) {
-      const supabase = getAdmin();
+export function createAdminOrderDetailRepository(deps:RepositoryDependencies):AdminOrderDetailRepository{return {loadOrderDetail:(orderId)=>repositoryLoadOrderDetail(deps,orderId)};}
+async function repositoryLoadOrderDetail(deps:RepositoryDependencies,orderId:Parameters<(AdminOrderDetailRepository)['loadOrderDetail']>[0]):ReturnType<(AdminOrderDetailRepository)['loadOrderDetail']>{
+      const supabase = deps.database();
       const order = await loadOrder(supabase, orderId);
       if (!order) {
         return {
@@ -175,8 +279,6 @@ export function createAdminOrderDetailRepository(): AdminOrderDetailRepository {
         sectionErrors: [...emailResult.errors, ...webhookResult.errors, ...auditResult.errors]
       };
     }
-  };
-}
 
 async function loadOrder(supabase: SupabaseClient, orderId: string): Promise<AdminOrderDetailOrderRow | null> {
   const initial = await supabase.from("orders").select(orderSelect).eq("id", orderId).maybeSingle();
@@ -190,7 +292,7 @@ async function loadOrder(supabase: SupabaseClient, orderId: string): Promise<Adm
 
   if (error) throw error;
   if (!data) return null;
-  return mapOrder(data as OrderRow);
+  return mapOrder(OrderRowSchema.parse(data));
 }
 
 async function loadItems(supabase: SupabaseClient, orderId: string) {
@@ -207,7 +309,7 @@ async function loadItems(supabase: SupabaseClient, orderId: string) {
     error = fallback.error;
   }
   if (error) throw error;
-  return ((data ?? []) as ItemRow[]).map(mapItem);
+  return (ItemRowRowsSchema.parse(data ?? [])).map(mapItem);
 }
 
 async function loadVehicleSnapshots(supabase: SupabaseClient, orderId: string) {
@@ -217,7 +319,7 @@ async function loadVehicleSnapshots(supabase: SupabaseClient, orderId: string) {
     .eq("order_id", orderId)
     .order("created_at", { ascending: true });
   if (error) throw error;
-  return ((data ?? []) as VehicleRow[]).map(mapVehicle);
+  return (VehicleRowRowsSchema.parse(data ?? [])).map(mapVehicle);
 }
 
 async function loadFulfilments(supabase: SupabaseClient, orderId: string) {
@@ -229,7 +331,7 @@ async function loadFulfilments(supabase: SupabaseClient, orderId: string) {
     .eq("order_id", orderId)
     .order("created_at", { ascending: true });
   if (error) throw error;
-  return ((data ?? []) as FulfilmentRow[]).map(mapFulfilment);
+  return (FulfilmentRowRowsSchema.parse(data ?? [])).map(mapFulfilment);
 }
 
 async function loadEmailEventsSafe(supabase: SupabaseClient, orderId: string): Promise<{ rows: AdminOrderDetailEmailEventRow[]; errors: AdminOrderDetailSectionError[] }> {
@@ -242,7 +344,7 @@ async function loadEmailEventsSafe(supabase: SupabaseClient, orderId: string): P
   if (isMissingTable(error, "email_events") || error) {
     return { rows: [], errors: [sectionError("email", "Email history unavailable", "Email lifecycle records could not be loaded for this order.")] };
   }
-  return { rows: ((data ?? []) as EmailRow[]).map(mapEmail), errors: [] };
+  return { rows: (EmailRowRowsSchema.parse(data ?? [])).map(mapEmail), errors: [] };
 }
 
 async function loadWebhookEventsSafe(
@@ -261,7 +363,7 @@ async function loadWebhookEventsSafe(
   if (isMissingTable(error, "stripe_webhook_events") || error) {
     return { rows: [], errors: [sectionError("webhook", "Webhook history unavailable", "Stripe webhook records could not be loaded for this order.")] };
   }
-  return { rows: ((data ?? []) as WebhookRow[]).map(mapWebhook), errors: [] };
+  return { rows: (WebhookRowRowsSchema.parse(data ?? [])).map(mapWebhook), errors: [] };
 }
 
 async function loadAuditEventsSafe(supabase: SupabaseClient, orderId: string): Promise<{ rows: AdminOrderDetailAuditEventRow[]; errors: AdminOrderDetailSectionError[] }> {
@@ -273,7 +375,7 @@ async function loadAuditEventsSafe(supabase: SupabaseClient, orderId: string): P
   if (isMissingTable(error, "system_audit_events") || error) {
     return { rows: [], errors: [sectionError("audit", "Audit timeline unavailable", "Recovery and audit records could not be loaded for this order.")] };
   }
-  return { rows: ((data ?? []) as AuditRow[]).map(mapAudit), errors: [] };
+  return { rows: (AuditRowRowsSchema.parse(data ?? [])).map(mapAudit), errors: [] };
 }
 
 function mapOrder(row: OrderRow): AdminOrderDetailOrderRow {
@@ -425,10 +527,4 @@ function isMissingColumn(error: { code?: string; message?: string } | null, colu
 
 function isMissingTable(error: { code?: string; message?: string } | null, table: string) {
   return Boolean(error && (error.code === "42P01" || error.message?.includes(table)));
-}
-
-function getAdmin() {
-  const supabase = createSupabaseAdminClient();
-  if (!supabase) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for admin order detail.");
-  return supabase;
 }

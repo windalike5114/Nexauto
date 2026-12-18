@@ -26,7 +26,7 @@ if (expectedKnowledgeGapAy !== 116 || expectedProductOnlyAy !== 83) throw new Er
 const sourceDocument = readJson(SOURCE_FILE);
 const sourceRows = sourceDocument.sourceRows.filter((row) => upper(row.make) === "FORD" && upper(row.model) === "FOCUS").map(normalizeSource);
 const priorReviewRows = readJsonl(REVIEW_FILE).filter((row) => row.family_id === "ford_focus");
-const priorProductRows = readJsonl(PRODUCT_FILE).filter((row) => row.family_id === "ford_focus");
+readJsonl(PRODUCT_FILE);
 const priorReviewByApplication = new Map();
 for (const row of priorReviewRows) for (const id of row.application_ids ?? []) priorReviewByApplication.set(id, row);
 

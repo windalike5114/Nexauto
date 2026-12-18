@@ -1,8 +1,71 @@
-import type { FinalisedOrder, PendingOrderSnapshotItem } from "@/lib/application/orders/finalise-paid-order";
-import type { OrderEmailRetryRepository } from "@/lib/application/email/retry-order-confirmation-email";
-import { getNextRetryAt, retryPolicy } from "@/lib/config/retry-policy";
+import type {SupabaseClient} from '@supabase/supabase-js';
+type RepositoryDependencies={database:()=>SupabaseClient};
+import type {FinalisedOrder, PendingOrderSnapshotItem} from '@/lib/domain/orders';
+import type {OrderEmailRetryRepository} from '@/lib/domain/email';
+import {getNextRetryAt, retryPolicy} from '@/lib/domain/recovery';
 import { getOrderNumberFromSnapshot } from "@/lib/order-number";
-import { createSupabaseAdminClient } from "@/lib/supabase";
+
+import {z} from 'zod';
+const attemptRowSchema=z.object({attempt_count:z.number().int().nonnegative().nullable()}).nullable();
+const EmailRetryRowSchema:z.ZodType<EmailRetryRow>=z.object({
+"id":z.string(),
+"dedupe_key":z.string(),
+"order_id":z.string(),
+"attempt_count":z.union([z.null(),z.number()])
+});
+const databaseRowSchema:z.ZodType<null | {
+    id: string;
+    email: string | null;
+    customer_name: string | null;
+    subtotal: string | number;
+    currency: string;
+    status: string;
+    shipping_address: Record<string, unknown> | null;
+    billing_address: Record<string, unknown> | null;
+    items_snapshot: { items?: PendingOrderSnapshotItem[]; vehicle?: FinalisedOrder["vehicle"]; order_number?: string } | null;
+  }>=z.union([z.null(),z.object({
+"id":z.string(),
+"email":z.union([z.null(),z.string()]),
+"customer_name":z.union([z.null(),z.string()]),
+"subtotal":z.union([z.string(),z.number()]),
+"currency":z.string(),
+"status":z.string(),
+"shipping_address":z.union([z.null(),z.record(z.string(),z.unknown())]),
+"billing_address":z.union([z.null(),z.record(z.string(),z.unknown())]),
+"items_snapshot":z.union([z.null(),z.object({
+"items":z.union([z.undefined(),z.array(z.object({
+"product_id":z.string(),
+"variant_id":z.string(),
+"sku":z.string(),
+"product_name":z.string(),
+"attributes":z.record(z.string(),z.union([z.string(),z.number()])),
+"qty":z.number(),
+"unit_price":z.number(),
+"line_subtotal":z.union([z.undefined(),z.number()]).optional(),
+"line_discount":z.union([z.undefined(),z.number()]).optional(),
+"line_total":z.number(),
+"bundle_discount":z.union([z.undefined(),z.number()]).optional(),
+"source_line_key":z.union([z.undefined(),z.string()]).optional(),
+"vehicle_application_id":z.union([z.undefined(),z.null(),z.string()]).optional(),
+"vehicle_fitment_application_id":z.union([z.undefined(),z.null(),z.string()]).optional(),
+"vehicle_catalog_application_id":z.union([z.undefined(),z.null(),z.string()]).optional(),
+"wiper_set_id":z.union([z.undefined(),z.null(),z.string()]).optional(),
+"vehicle_snapshot":z.union([z.undefined(),z.record(z.string(),z.unknown())]).optional(),
+"product_snapshot":z.union([z.undefined(),z.record(z.string(),z.unknown())]).optional()
+}))]).optional(),
+"vehicle":z.union([z.undefined(),z.null(),z.object({
+"a":z.union([z.undefined(),z.null(),z.string(),z.number()]).optional(),
+"k":z.union([z.undefined(),z.null(),z.string(),z.number()]).optional(),
+"make":z.union([z.undefined(),z.null(),z.string(),z.number()]).optional(),
+"model":z.union([z.undefined(),z.null(),z.string(),z.number()]).optional(),
+"year":z.union([z.undefined(),z.null(),z.string(),z.number()]).optional(),
+"series":z.union([z.undefined(),z.null(),z.string(),z.number()]).optional(),
+"body":z.union([z.undefined(),z.null(),z.string(),z.number()]).optional()
+})]).optional(),
+"order_number":z.union([z.undefined(),z.string()]).optional()
+})])
+})]);
+
 
 type EmailRetryRow = {
   id: string;
@@ -11,10 +74,11 @@ type EmailRetryRow = {
   attempt_count: number | null;
 };
 
-export function createSupabaseOrderEmailRetryRepository(): OrderEmailRetryRepository {
-  return {
-    async claimRetryableOrderConfirmation(input) {
-      const supabase = getAdmin();
+export function createSupabaseOrderEmailRetryRepository(deps:RepositoryDependencies):OrderEmailRetryRepository{return {claimRetryableOrderConfirmation:(input)=>repositoryClaimRetryableOrderConfirmation(deps,input),
+markRetrySent:(input)=>repositoryMarkRetrySent(deps,input),
+markRetryFailed:(input)=>repositoryMarkRetryFailed(deps,input)};}
+async function repositoryClaimRetryableOrderConfirmation(deps:RepositoryDependencies,input:Parameters<(OrderEmailRetryRepository)['claimRetryableOrderConfirmation']>[0]):ReturnType<(OrderEmailRetryRepository)['claimRetryableOrderConfirmation']>{
+      const supabase = deps.database();
       let query = supabase
         .from("email_events")
         .select("id,dedupe_key,order_id,attempt_count")
@@ -30,7 +94,7 @@ export function createSupabaseOrderEmailRetryRepository(): OrderEmailRetryReposi
       if (error) throw error;
       if (!data?.order_id || !data.dedupe_key) return null;
 
-      const row = data as EmailRetryRow;
+      const row = EmailRetryRowSchema.parse(data);
       const attemptCount = Number(row.attempt_count ?? 0);
       if (attemptCount >= retryPolicy.maxApplicationAttempts) return null;
 
@@ -49,7 +113,7 @@ export function createSupabaseOrderEmailRetryRepository(): OrderEmailRetryReposi
       if (claimError) throw claimError;
       if (!claimed) return null;
 
-      const order = await loadFinalisedOrder(row.order_id);
+      const order = await loadFinalisedOrder(deps,row.order_id);
       if (!order || order.status !== "paid" || !order.email) return null;
 
       return {
@@ -58,10 +122,10 @@ export function createSupabaseOrderEmailRetryRepository(): OrderEmailRetryReposi
         attemptCount: attemptCount + 1,
         order: toFinalisedOrder(order)
       };
-    },
+    }
 
-    async markRetrySent(input) {
-      const { error } = await getAdmin()
+async function repositoryMarkRetrySent(deps:RepositoryDependencies,input:Parameters<(OrderEmailRetryRepository)['markRetrySent']>[0]):ReturnType<(OrderEmailRetryRepository)['markRetrySent']>{
+      const { error } = await deps.database()
         .from("email_events")
         .update({
           status: "sent",
@@ -72,12 +136,13 @@ export function createSupabaseOrderEmailRetryRepository(): OrderEmailRetryReposi
         })
         .eq("id", input.emailEventId);
       if (error) throw error;
-    },
+    }
 
-    async markRetryFailed(input) {
-      const { data } = await getAdmin().from("email_events").select("attempt_count").eq("id", input.emailEventId).maybeSingle();
-      const attemptCount = Number(data?.attempt_count ?? 0);
-      const { error } = await getAdmin()
+async function repositoryMarkRetryFailed(deps:RepositoryDependencies,input:Parameters<(OrderEmailRetryRepository)['markRetryFailed']>[0]):ReturnType<(OrderEmailRetryRepository)['markRetryFailed']>{
+      const { data,error:readError } = await deps.database().from("email_events").select("attempt_count").eq("id", input.emailEventId).maybeSingle();
+      if(readError)throw readError;
+      const attemptCount = attemptRowSchema.parse(data)?.attempt_count??0;
+      const { error } = await deps.database()
         .from("email_events")
         .update({
           status: input.retryable ? "failed_retryable" : "failed",
@@ -88,27 +153,15 @@ export function createSupabaseOrderEmailRetryRepository(): OrderEmailRetryReposi
         .eq("id", input.emailEventId);
       if (error) throw error;
     }
-  };
-}
 
-async function loadFinalisedOrder(orderId: string) {
-  const { data, error } = await getAdmin()
+async function loadFinalisedOrder(deps:RepositoryDependencies,orderId: string) {
+  const { data, error } = await deps.database()
     .from("orders")
     .select("id,email,customer_name,subtotal,currency,status,shipping_address,billing_address,items_snapshot")
     .eq("id", orderId)
     .maybeSingle();
   if (error) throw error;
-  return data as null | {
-    id: string;
-    email: string | null;
-    customer_name: string | null;
-    subtotal: string | number;
-    currency: string;
-    status: string;
-    shipping_address: Record<string, unknown> | null;
-    billing_address: Record<string, unknown> | null;
-    items_snapshot: { items?: PendingOrderSnapshotItem[]; vehicle?: FinalisedOrder["vehicle"]; order_number?: string } | null;
-  };
+  return databaseRowSchema.parse(data);
 }
 
 function toFinalisedOrder(order: NonNullable<Awaited<ReturnType<typeof loadFinalisedOrder>>>): FinalisedOrder {
@@ -126,10 +179,4 @@ function toFinalisedOrder(order: NonNullable<Awaited<ReturnType<typeof loadFinal
     shippingAddress: order.shipping_address ?? {},
     billingAddress: order.billing_address ?? {}
   };
-}
-
-function getAdmin() {
-  const supabase = createSupabaseAdminClient();
-  if (!supabase) throw new Error("Supabase service role key is not configured.");
-  return supabase;
 }

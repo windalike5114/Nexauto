@@ -1,0 +1,257 @@
+.christmas-deals {
+  background:#fbf5e9;
+  color:#173d32;
+  border-bottom:1px solid #173d321a
+}
+.christmas-deals-inner {max-width:1280px;margin:auto;padding:48px 32px}
+.christmas-deals-heading {display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:24px}
+.christmas-deals-heading h2 {font-size:clamp(1.75rem,3vw,2.25rem);font-weight:900;letter-spacing:-.035em}
+.christmas-deals-heading a {display:inline-flex;align-items:center;gap:8px;font-size:.875rem;font-weight:800}
+.christmas-deal-grid {display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.christmas-deal-card {position:relative;isolation:isolate;overflow:hidden;border-radius:12px;min-height:300px;color:#f9e7bc}
+.christmas-deal-copy {position:relative;z-index:1;padding:30px;max-width:66%}
+.christmas-deal-copy h3 {font-size:1.125rem;font-weight:800}
+.christmas-deal-price {margin-top:16px;font-size:clamp(2.75rem,4.5vw,3.75rem);line-height:1.05;font-weight:950;letter-spacing:-.06em}
+.christmas-deal-price small {display:block;font-size:.875rem;letter-spacing:.08em;margin-bottom:6px}
+.christmas-deal-price b {font-size:.55em;letter-spacing:-.03em}
+.christmas-deal-selected {font-size:.875rem;line-height:1.5;margin-top:8px}
+.christmas-deal-copy>span {display:inline-flex;align-items:center;gap:10px;font-size:.875rem;font-weight:800;margin-top:28px}
+.christmas-deal-card:hover .christmas-deal-copy>span {text-decoration:underline;text-underline-offset:4px}
+.christmas-deals a:focus-visible {outline:3px solid #b98226;outline-offset:5px}
+.christmas-wiper-deal {background:#123e32}
+.christmas-wiper-deal>img {position:absolute;width:74%;height:auto;right:-12%;bottom:30px;transform:rotate(-38deg);filter:drop-shadow(0 10px 8px #0008)}
+.christmas-bulb-deal {background:#9d0015}
+.christmas-bulb-deal>img {object-fit:cover;object-position:right}
+.christmas-bulb-deal:after {content:'';position:absolute;inset:0;background:linear-gradient(90deg,#970016 25%,#970016aa 48%,transparent 75%)}
+@media(max-width:767px) {
+  .christmas-deals-inner {padding:32px 20px}
+  .christmas-deals-heading {align-items:flex-start;flex-direction:column;gap:10px;margin-bottom:20px}
+  .christmas-deal-grid {grid-template-columns:1fr;gap:16px}
+  .christmas-deal-card {min-height:280px}
+  .christmas-deal-copy {padding:24px}
+  .christmas-deal-price {font-size:3.25rem}
+}
+
+.christmas-hero {
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  background:#9d0015;
+  color:#fff
+}
+
+.christmas-main {
+  position:relative;
+  isolation:isolate
+}
+.christmas-backdrop {
+  z-index:-1;
+  object-fit:cover;
+  object-position:center
+}
+
+.christmas-hero-inner {
+  position:relative;
+  max-width:1280px;
+  margin:auto;
+  display:grid;
+  grid-template-columns:1fr 1.08fr;
+  align-items:center;
+  min-height:580px;
+  padding:54px 32px 60px;
+  gap:24px
+}
+
+.christmas-date {
+  font-size:.875rem;
+  font-weight:800;
+  letter-spacing:.12em;
+  color:#f5deb0
+}
+
+.christmas-copy h1 {
+  font-size:clamp(2.5rem,4vw,3.5rem);
+  font-weight:850;
+  line-height:1.1;
+  letter-spacing:-.045em;
+  margin:26px 0 22px
+}
+
+.christmas-discount>span {
+  display:block;
+  font-size:1.25rem;
+  font-weight:800;
+  letter-spacing:.08em;
+  margin-bottom:5px
+}
+.christmas-discount>strong {
+  display:flex;
+  align-items:baseline;
+  font-size:9rem;
+  font-weight:950;
+  line-height:.9;
+  letter-spacing:-.075em;
+  color:#f9e7bc
+}
+.christmas-discount small {
+  font-size:5rem;
+  letter-spacing:-.04em
+}
+.christmas-discount strong>span {
+  font-size:3rem;
+  letter-spacing:-.04em;
+  margin-left:14px
+}
+.christmas-selection {
+  margin-top:16px;
+  max-width:26rem;
+  font-size:1rem;
+  font-weight:600;
+  line-height:1.5
+}
+
+.christmas-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:12px;
+  margin-top:28px
+}
+.christmas-primary,.christmas-secondary {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:48px;
+  padding:12px 22px;
+  border-radius:6px;
+  font-size:.9375rem;
+  font-weight:800;
+  transition:background .15s
+}
+.christmas-primary {
+  background:#f6e6bd;
+  color:#651023
+}
+.christmas-primary:hover {
+  background:#fff5dc
+}
+.christmas-secondary {
+  border:1px solid #ffffff88;
+  color:#fff
+}
+.christmas-secondary:hover {
+  background:#ffffff20
+}
+.christmas-hero a:focus-visible {
+  outline:3px solid #f8e5bc;
+  outline-offset:5px
+}
+
+.christmas-stage {
+  position:relative;
+  align-self:stretch;
+  min-width:0;
+  min-height:440px
+}
+.christmas-stage-backdrop {
+  display:none
+}
+.christmas-wiper {
+  position:absolute;
+  top:0;
+  left:-45px;
+  width:85%;
+  max-width:none;
+  height:auto;
+  transform:rotate(-6deg);
+  z-index:2;
+  filter:drop-shadow(0 22px 12px #26061388)
+}
+.christmas-delivery {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:17px 24px;
+  background:#f4e4bf;
+  color:#123e32;
+  font-size:.875rem
+}
+.christmas-delivery strong {
+  font-weight:900;
+  letter-spacing:.03em
+}
+
+@media(min-width:1440px) {
+  .christmas-hero-inner {
+    min-height:600px
+  }
+}
+
+@media(max-width:1023px) {
+  .christmas-hero-inner {
+    min-height:540px;
+    padding:40px 24px
+  }
+  .christmas-discount>strong {
+    font-size:7rem
+  }
+  .christmas-discount small {
+    font-size:4rem
+  }
+  .christmas-discount strong>span {
+    font-size:2.5rem;
+    margin-left:10px
+  }
+
+}
+
+@media(max-width:639px) {
+  .christmas-backdrop {
+    display:none
+  }
+  .christmas-hero-inner {
+    grid-template-columns:1fr;
+    padding:30px 20px 0;
+    gap:0
+  }
+  .christmas-date {
+    font-size:.75rem;
+    letter-spacing:.09em
+  }
+  .christmas-copy h1 {
+    font-size:2.5rem;
+    margin:24px 0 18px
+  }
+  .christmas-discount>strong {
+    font-size:8rem
+  }
+  .christmas-actions {
+    margin-top:24px;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px
+  }
+  .christmas-primary,.christmas-secondary {
+    padding:12px
+  }
+  .christmas-stage {
+    min-height:280px;
+    margin:18px -20px 0
+  }
+  .christmas-stage-backdrop {
+    display:block;
+    object-fit:cover;
+    object-position:right;
+    mask-image:linear-gradient(transparent,#000 23%)
+  }
+  .christmas-wiper {
+    top:0;
+    left:-1%;
+    width:100%;
+    transform:rotate(-6deg)
+  }
+  .christmas-delivery {
+    padding:14px 16px;
+    text-align:center
+  }
+}

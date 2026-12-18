@@ -45,7 +45,6 @@ function prepare(data) {
   const variantById = new Map(data.variants.map((row) => [row.variant_id, row]));
   const yearsByApp = groupBy(data.years, (row) => row.application_id);
   const configurationById = new Map(data.configurations.map((row) => [row.id, row]));
-  const bladesByConfiguration = groupBy(data.blades, (row) => row.wiper_configuration_id);
   const publishedByApp = groupBy(data.fitments.filter((row) => row.fitment_status === "published"), (row) => row.application_id);
   const sellablePairs = new Map();
   for (const row of data.wiperSets.filter(isSellableFrontPair)) {

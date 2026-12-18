@@ -12,7 +12,7 @@ const rows=audit.rows.filter(r=>!r.keep),sourceByID=new Map(audit.sourceRows.map
 const oldTargets=new Map(old.mapping.map(r=>[r.review_id,r])),oldTasks=new Map(old.tasks.map(t=>[t.task_id,t]));
 const hash=x=>crypto.createHash('sha256').update(typeof x==='string'?x:JSON.stringify(x)).digest('hex');
 const canon=x=>String(x??'').normalize('NFKC').toUpperCase().trim().replace(/\s+/g,' ');
-const uniq=a=>[...new Set(a)],clone=x=>JSON.parse(JSON.stringify(x));
+const uniq=a=>[...new Set(a)];
 // Existing catalogue policy groups these Mitsubishi labels for research. Each
 // code/year bridge still needs evidence; this grouping never creates fitments.
 const pairs={MAZDA:{DEMIO:'2',AXELA:'3',PREMACY:'5'},TOYOTA:{VITZ:'YARIS',KLUGER:'HIGHLANDER'},

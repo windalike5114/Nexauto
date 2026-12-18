@@ -1,10 +1,6 @@
-import {
-  fitmentJson,
-  guardFitmentApiRequest,
-  hasOnlySearchParams,
-  parseFitmentId
-} from "@/lib/application/fitment/public-api";
-import { listWiperFitmentYears } from "@/lib/queries/wiper-fitment";
+import {fitmentJson, hasOnlySearchParams, parseFitmentId} from '@/src/interface/fitment';
+import {guardFitmentApiRequest} from '@/src/infrastructure/di/quota';
+import { listWiperFitmentYears } from "@/src/infrastructure/di/wiper-fitment";
 
 export async function GET(request: Request) {
   const guard = await guardFitmentApiRequest(request);

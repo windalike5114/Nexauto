@@ -1,21 +1,26 @@
+import {success} from './helpers/result';
+import {presentAdminOrderList} from '../src/interface/admin';
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseAdminOrderListQuery, normalizeAdminOrderSearch } from "../lib/application/admin/admin-order-list-query.schema";
-import { adminPendingStaleAfterHours, type AdminOrderListRepository, type AdminOrderRow } from "../lib/application/admin/admin-order-list.types";
-import {
-  aggregateFulfilmentStatus,
-  getAttentionReasons,
-  getVehicleSummary,
-  listAdminOrders,
-  mapOrderListItem,
-  selectLatestEmail
-} from "../lib/application/admin/list-admin-orders";
+import {parseAdminOrderListQuery, normalizeAdminOrderSearch} from '@/src/interface/admin';
+import {adminPendingStaleAfterHours, type AdminOrderListRepository, type AdminOrderRow} from '@/lib/domain/admin';
+import {aggregateFulfilmentStatus, getAttentionReasons, selectLatestEmail} from '@/lib/domain/admin';
+import {getVehicleSummary, mapOrderListItem} from '@/src/interface/admin';
+import {listAdminOrders} from '@/lib/application/admin';
 import { buildOrderSearchOrFilter, buildOrderSearchOrFilterWithOptions } from "../lib/infrastructure/supabase/admin-order.repository";
-import { buildPageHref } from "../components/admin/order-list/admin-order-pagination";
+import {buildOrderDetailHref, buildPageHref, orderListReturnHref} from '@/src/interface/admin';
 import type { AdminAccessContext } from "../lib/domain/admin/admin-access.types";
 import { readFileSync } from "node:fs";
 
 const admin: AdminAccessContext = { authUserId: "admin-1", email: "owner@nexautoparts.co.nz", role: "admin" };
+
+test('an order detail returns to the same list page and filters', () => {
+  const query = parseAdminOrderListQuery({page: '3', search: 'NEX00051', orderStatus: 'paid', fulfilmentStatus: 'packed', needsAttention: 'true', dateFrom: '2026-11-01', sort: 'created_asc'});
+  const url = new URL(buildOrderDetailHref('/admin/orders/sample', query), 'https://example.invalid');
+  assert.equal(orderListReturnHref(url.searchParams.get('list')), buildPageHref(query));
+  assert.equal(orderListReturnHref('https://example.invalid'), '/admin?tab=orders');
+  assert.equal(orderListReturnHref(undefined), '/admin?tab=orders');
+});
 
 test("admin order query defaults and maximum page size are enforced", () => {
   const defaults = parseAdminOrderListQuery({});
@@ -28,6 +33,18 @@ test("admin order query defaults and maximum page size are enforced", () => {
 
 test("empty normalized search behaves as no search filter", () => {
   assert.equal(normalizeAdminOrderSearch("  %_,()'\\  "), undefined);
+});
+
+test("blank form fields preserve the selected order filters and sorting", () => {
+  const query = parseAdminOrderListQuery({
+    search: "NEX00001", orderStatus: "", fulfilmentStatus: "packed", emailStatus: "",
+    sort: "created_asc", page: "1", pageSize: ""
+  });
+  assert.equal(query.search, "NEX00001");
+  assert.equal(query.orderStatus, undefined);
+  assert.equal(query.fulfilmentStatus, "packed");
+  assert.equal(query.sort, "created_asc");
+  assert.equal(query.pageSize, 25);
 });
 
 test("search special characters are normalized before PostgREST filter construction", () => {
@@ -50,7 +67,7 @@ test("legacy order search filter can omit order_number when a database has not a
 
 test("default order list uses database pagination and fixed summary query count", async () => {
   const repo = new FakeAdminOrderRepository();
-  const result = await listAdminOrders(parseAdminOrderListQuery({ page: "1" }), admin, repo);
+  const result = presentAdminOrderList(success(await listAdminOrders(parseAdminOrderListQuery({ page: "1" }), admin, repo)));
 
   assert.equal(result.orders.length, 2);
   assert.equal(result.pagination.totalItems, 2);
@@ -59,7 +76,7 @@ test("default order list uses database pagination and fixed summary query count"
 
 test("needs-attention filter uses fixed candidate lookup, not per-order queries", async () => {
   const repo = new FakeAdminOrderRepository();
-  const result = await listAdminOrders(parseAdminOrderListQuery({ needsAttention: "true" }), admin, repo);
+  const result = presentAdminOrderList(success(await listAdminOrders(parseAdminOrderListQuery({ needsAttention: "true" }), admin, repo)));
 
   assert.equal(result.orders.length, 1);
   assert.deepEqual(repo.calls, ["listAttentionOrderIds", "listOrders", "listPageSummaries:1"]);
@@ -67,7 +84,7 @@ test("needs-attention filter uses fixed candidate lookup, not per-order queries"
 
 test("out-of-range pages return an empty current page with total metadata", async () => {
   const repo = new EmptyPageAdminOrderRepository();
-  const result = await listAdminOrders(parseAdminOrderListQuery({ page: "99", pageSize: "25" }), admin, repo);
+  const result = presentAdminOrderList(success(await listAdminOrders(parseAdminOrderListQuery({ page: "99", pageSize: "25" }), admin, repo)));
 
   assert.equal(result.orders.length, 0);
   assert.equal(result.pagination.page, 99);
@@ -124,7 +141,7 @@ test("missing fulfilment applies only to paid orders with wiper set items", () =
   assert.deepEqual(getAttentionReasons(orderRow({ status: "paid" }), [{ orderId: "order-1", sku: "BULB-H11", wiperSetId: null }], [], undefined, staleBefore), []);
 });
 
-test("missing adapter excludes non-required and rear-only connector fields", () => {
+test("connector attributes do not raise stock or fulfilment attention", () => {
   const staleBefore = "2026-07-25T00:00:00.000Z";
   const reasons = getAttentionReasons(
     orderRow({ status: "paid" }),
@@ -133,7 +150,7 @@ test("missing adapter excludes non-required and rear-only connector fields", () 
     undefined,
     staleBefore
   );
-  assert.deepEqual(reasons, ["missing_adapter"]);
+  assert.deepEqual(reasons, []);
 
   assert.deepEqual(
     getAttentionReasons(

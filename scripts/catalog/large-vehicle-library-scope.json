@@ -1,0 +1,422 @@
+{
+  "version": 1,
+  "libraryId": "large_vehicles",
+  "basis": "User-approved 82 screened models plus ISUZU N; retain FIAT 600, FORD F-SERIES, VOLVO 850 and 940. Whole model and all applications.",
+  "models": [
+    {
+      "make": "DAEWOO",
+      "model": "NOVUS",
+      "modelId": "md_182b56239a7211fd8e6e"
+    },
+    {
+      "make": "FIAT",
+      "model": "Series 600",
+      "modelId": "md_5ad849da30b6c200b986"
+    },
+    {
+      "make": "FIAT",
+      "model": "Series 70",
+      "modelId": "md_4b3f3a0476f9bdfa7d2b"
+    },
+    {
+      "make": "FORD",
+      "model": "CARGO",
+      "modelId": "md_a97ec1bb32943e6d6d7a"
+    },
+    {
+      "make": "FORD",
+      "model": "L-SERIES",
+      "modelId": "md_aa67b117097577705a5c"
+    },
+    {
+      "make": "FORD",
+      "model": "TRADER",
+      "modelId": "md_4e96195248fe491525f5"
+    },
+    {
+      "make": "HYUNDAI",
+      "model": "AERO CITY",
+      "modelId": "md_bd210aa4c0ab91ed6e5e"
+    },
+    {
+      "make": "HYUNDAI",
+      "model": "COUNTY",
+      "modelId": "md_cb97add1e2f63f41297a"
+    },
+    {
+      "make": "HYUNDAI",
+      "model": "HD",
+      "modelId": "md_746e36a80017bbd6fafe"
+    },
+    {
+      "make": "HYUNDAI",
+      "model": "HD HEAVY",
+      "modelId": "md_ca4a40bde2f6edfa5956"
+    },
+    {
+      "make": "HYUNDAI",
+      "model": "HD LIGHT",
+      "modelId": "md_d7b66b7ff1ab1a38b399"
+    },
+    {
+      "make": "ISUZU",
+      "model": "C/E Series",
+      "modelId": "md_92fe4677df2e4101464d"
+    },
+    {
+      "make": "ISUZU",
+      "model": "F/J Series",
+      "modelId": "md_c15e0f694c22d30b98e5"
+    },
+    {
+      "make": "ISUZU",
+      "model": "FORWARD F",
+      "modelId": "md_52daac0e33339f6f93ab"
+    },
+    {
+      "make": "ISUZU",
+      "model": "FX",
+      "modelId": "md_98385f1c38cf27ed3e8a"
+    },
+    {
+      "make": "ISUZU",
+      "model": "FY",
+      "modelId": "md_37048db21a1196a3ae1a"
+    },
+    {
+      "make": "ISUZU",
+      "model": "GIGA",
+      "modelId": "md_89cf2fce24577f1f529b"
+    },
+    {
+      "make": "KIA",
+      "model": "GRANBIRD",
+      "modelId": "md_673a7936b0d65f30dd35"
+    },
+    {
+      "make": "MITSUBISHI",
+      "model": "FUSO",
+      "modelId": "md_cca0dee96b315b7ac804"
+    },
+    {
+      "make": "NISSAN",
+      "model": "ATLEON",
+      "modelId": "md_d395028fd95b8d7870eb"
+    },
+    {
+      "make": "NISSAN",
+      "model": "ECO-T",
+      "modelId": "md_2a1a4049855d3928b785"
+    },
+    {
+      "make": "NISSAN",
+      "model": "NT500",
+      "modelId": "md_055b2e826c90d28e7fc5"
+    },
+    {
+      "make": "TOYOTA",
+      "model": "COASTER",
+      "modelId": "md_5ab9c4c8e3e2d8b36e19"
+    },
+    {
+      "make": "TOYOTA",
+      "model": "COASTER R",
+      "modelId": "md_aa7d13e7085426023893"
+    },
+    {
+      "make": "VOLKSWAGEN",
+      "model": "VOLKSBUS",
+      "modelId": "md_49d07bb973bd957601a9"
+    },
+    {
+      "make": "VOLVO",
+      "model": "7500",
+      "modelId": "md_1dd0d0a60f7c03c0ff23"
+    },
+    {
+      "make": "VOLVO",
+      "model": "7700",
+      "modelId": "md_c5a77e724d1bfaeef5ca"
+    },
+    {
+      "make": "VOLVO",
+      "model": "7900",
+      "modelId": "md_c18d212095a35c984353"
+    },
+    {
+      "make": "VOLVO",
+      "model": "8300",
+      "modelId": "md_34df85d0d8f45abfae2a"
+    },
+    {
+      "make": "VOLVO",
+      "model": "8500",
+      "modelId": "md_af710e4949801fb3d091"
+    },
+    {
+      "make": "VOLVO",
+      "model": "8700",
+      "modelId": "md_fee61025a768cf4ef9f8"
+    },
+    {
+      "make": "VOLVO",
+      "model": "8900",
+      "modelId": "md_a38e5ef11a6b973d0f10"
+    },
+    {
+      "make": "VOLVO",
+      "model": "9300",
+      "modelId": "md_bcba74fdbf689c6d685c"
+    },
+    {
+      "make": "VOLVO",
+      "model": "9400",
+      "modelId": "md_4ca39230030abde96a31"
+    },
+    {
+      "make": "VOLVO",
+      "model": "9500",
+      "modelId": "md_cb9c39da9e92a7eabc79"
+    },
+    {
+      "make": "VOLVO",
+      "model": "9700",
+      "modelId": "md_5941f428e804ce5f880f"
+    },
+    {
+      "make": "VOLVO",
+      "model": "9900",
+      "modelId": "md_b9d64adc7f94b6487117"
+    },
+    {
+      "make": "VOLVO",
+      "model": "B10",
+      "modelId": "md_9654d7c0adbdb6372052"
+    },
+    {
+      "make": "VOLVO",
+      "model": "B11",
+      "modelId": "md_181d061fc8a55dc60920"
+    },
+    {
+      "make": "VOLVO",
+      "model": "B12",
+      "modelId": "md_d3063e33451e16e16f32"
+    },
+    {
+      "make": "VOLVO",
+      "model": "B5",
+      "modelId": "md_08937567c0c62bc5570a"
+    },
+    {
+      "make": "VOLVO",
+      "model": "B6",
+      "modelId": "md_73b0d5399fb2561b6f05"
+    },
+    {
+      "make": "VOLVO",
+      "model": "B7",
+      "modelId": "md_dc011f3045fdf014be26"
+    },
+    {
+      "make": "VOLVO",
+      "model": "B8",
+      "modelId": "md_6a4f04e616199cbff615"
+    },
+    {
+      "make": "VOLVO",
+      "model": "B9",
+      "modelId": "md_c744818f0d11a7c643ce"
+    },
+    {
+      "make": "VOLVO",
+      "model": "F10",
+      "modelId": "md_1ed155c40bbd01e211a9"
+    },
+    {
+      "make": "VOLVO",
+      "model": "F12",
+      "modelId": "md_6dbc9b3127ab9cd9ef68"
+    },
+    {
+      "make": "VOLVO",
+      "model": "F16",
+      "modelId": "md_b02593e05c7bee2239b9"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FE",
+      "modelId": "md_442a8045f1e25a750e54"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FE II",
+      "modelId": "md_f5581eb706f3a3d20041"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FH",
+      "modelId": "md_5e32d9600827d6040abc"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FH II",
+      "modelId": "md_b9c3cc58bf56a40bfae1"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FH12",
+      "modelId": "md_2c65e7973a55c1390a42"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FH16",
+      "modelId": "md_7ddbe4a0ea7862bfc288"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FH16 II",
+      "modelId": "md_26c6f4e5942df31243ad"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FL",
+      "modelId": "md_50df8aa08fbc53e25b64"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FL II",
+      "modelId": "md_b804598eadb6bff1bd82"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FL III",
+      "modelId": "md_bb078fb5ddf84f693cbb"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FL10",
+      "modelId": "md_adbd66179394bcbc0770"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FL12",
+      "modelId": "md_c158338b05ff41d7f414"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FL6",
+      "modelId": "md_bd328e441e23fba87e83"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FL7",
+      "modelId": "md_290046959efcb54da151"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FLC",
+      "modelId": "md_71dc698627a7039e6d7b"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FM",
+      "modelId": "md_f9d3130e703d3753abdc"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FM II",
+      "modelId": "md_d51c78d2119020faff6a"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FM III",
+      "modelId": "md_bfcc71fd114c63c2219f"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FM10",
+      "modelId": "md_bf8978dc22faf2ad5156"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FM12",
+      "modelId": "md_6a230f4552ad58e2eeee"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FM7",
+      "modelId": "md_f76e1200a2a48a6461a1"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FM9",
+      "modelId": "md_a4defb4de0d023d9d41d"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FMX",
+      "modelId": "md_c701c23af088c0f611c6"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FMX II",
+      "modelId": "md_5b78895207b61dba148c"
+    },
+    {
+      "make": "VOLVO",
+      "model": "FS7",
+      "modelId": "md_6d5cf64d3540975cc5d7"
+    },
+    {
+      "make": "VOLVO",
+      "model": "N10",
+      "modelId": "md_021ed8a8d7b35632f030"
+    },
+    {
+      "make": "VOLVO",
+      "model": "N12",
+      "modelId": "md_82300790eafb1daf390b"
+    },
+    {
+      "make": "VOLVO",
+      "model": "NH",
+      "modelId": "md_dcaeee3d92aa59b33194"
+    },
+    {
+      "make": "VOLVO",
+      "model": "NH12",
+      "modelId": "md_b47b8ae630a733e7a15a"
+    },
+    {
+      "make": "VOLVO",
+      "model": "NH16",
+      "modelId": "md_1e1972abf0bea6a5ed98"
+    },
+    {
+      "make": "VOLVO",
+      "model": "NL",
+      "modelId": "md_6496ae3ff78a4d4ccfa3"
+    },
+    {
+      "make": "VOLVO",
+      "model": "VM I",
+      "modelId": "md_7fabb5a6db3a0e76a980"
+    },
+    {
+      "make": "VOLVO",
+      "model": "VM II",
+      "modelId": "md_13e257d2b57ebbc57e38"
+    },
+    {
+      "make": "VOLVO",
+      "model": "VM III",
+      "modelId": "md_bf0174cf299efcf5ca49"
+    },
+    {
+      "make": "ISUZU",
+      "model": "N",
+      "modelId": "md_aa644fa0a94628f775b4"
+    }
+  ]
+}

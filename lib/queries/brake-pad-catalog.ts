@@ -1,57 +1,52 @@
 import "server-only";
-
+import { z } from "zod";
+import { getCommercialOffer, getCommercialOffers } from "./commercial-products";
+import { resolveCommercialAlias, type CommercialOffer } from "@/src/domain/commerce";
+import { commercialPresentation } from "@/src/interface/commerce";
 import brakePadCatalogJson from "@/data/brake-pads/catalog.json";
-import {
-  buildBrakePadSpecifications,
-  type BrakePadDetail,
-  type BrakePadFitment,
-  type BrakePadPosition
-} from "@/lib/brake-pad";
-import type { Product, ProductVariant } from "@/lib/types";
+import { buildBrakePadSpecifications, type BrakePadDetail, type BrakePadPosition } from "@/lib/brake-pad";
+import type { Product, ProductVariant } from '@/src/domain/storefront';
 
-type BrakePadCatalogRow = {
-  sku: string;
-  supplierRef: string;
-  title: string;
-  priceNzd: number;
-  position: string;
-  lengthMm: number;
-  widthMm: number;
-  thicknessMm: number;
-  imageUrl: string;
-  imageIsPlaceholder: boolean;
-  fitments: BrakePadFitment[];
-};
+const metadataSchema = z.object({
+  sku:z.string(), supplierRef:z.string(), title:z.string(), position:z.string(),
+  lengthMm:z.number(), widthMm:z.number(), thicknessMm:z.number(), imageUrl:z.string(), imageIsPlaceholder:z.boolean(),
+  fitments:z.array(z.object({make:z.string(),model:z.string(),chassis:z.string(),engine:z.string()})),
+});
+type BrakePadCatalogRow = z.infer<typeof metadataSchema>;
 
-const brakePadCatalog = brakePadCatalogJson as BrakePadCatalogRow[];
-const catalogueBySku = new Map(brakePadCatalog.map((row) => [normalizeKey(row.sku), row]));
-const catalogueBySupplierRef = new Map(brakePadCatalog.map((row) => [normalizeKey(row.supplierRef), row]));
-const catalogueProducts = brakePadCatalog.map(createProduct);
+const brakePadCatalog = z.array(metadataSchema).parse(brakePadCatalogJson);
 
 export async function getBrakePadBySlugOrPartNumber(value: string): Promise<BrakePadDetail | null> {
-  const decoded = decodeURIComponent(value).trim();
-  const routeKey = normalizeKey(decoded.replace(/^brake-pad-/i, ""));
-  const row = catalogueBySku.get(routeKey) ?? catalogueBySupplierRef.get(routeKey);
-  return row ? createDetail(row) : null;
+  const row = resolveCommercialAlias(value, brakePadCatalog);
+  if (!row) return null;
+  const offer = await getCommercialOffer(row.sku);
+  return offer && offer.productActive && offer.visibilityStatus === 'public' ? createDetail(row, offer) : null;
 }
 
 export async function getBrakePadDetail(product: Product): Promise<BrakePadDetail | null> {
   const skuFromSlug = product.slug.replace(/^brake-pad-/i, "");
-  const row = catalogueBySku.get(normalizeKey(skuFromSlug));
-  return row ? createDetail(row) : null;
+  const row = resolveCommercialAlias(skuFromSlug, brakePadCatalog);
+  if (!row) return null;
+  const offer = await getCommercialOffer(row.sku);
+  return offer && offer.productActive && offer.visibilityStatus === 'public' ? createDetail(row, offer) : null;
 }
 
-export function listBrakePadCatalogProducts() {
-  return catalogueProducts;
+export async function listBrakePadCatalogProducts(skus?: string[]) {
+  const selected = skus ? brakePadCatalog.filter(row => skus.includes(row.sku)) : brakePadCatalog;
+  const offers = await getCommercialOffers(selected.map(row => row.sku));
+  return selected.flatMap(row => {
+    const offer = offers.find(item => item.sku === row.sku);
+    return offer && offer.productActive && offer.visibilityStatus === 'public' ? [createProduct(row, offer)] : [];
+  });
 }
 
 export function listBrakePadCatalogSkus() {
   return brakePadCatalog.map((row) => row.sku);
 }
 
-function createDetail(row: BrakePadCatalogRow): BrakePadDetail {
-  const product = createProduct(row);
-  const variant = createVariant(row, product.id);
+function createDetail(row: BrakePadCatalogRow, offer: CommercialOffer): BrakePadDetail {
+  const product = createProduct(row, offer);
+  const variant = createVariant(row, offer);
   const position = readPosition(row.position);
   const specifications = buildBrakePadSpecifications({
     partNumber: row.sku,
@@ -65,6 +60,7 @@ function createDetail(row: BrakePadCatalogRow): BrakePadDetail {
   return {
     product,
     variant,
+    commercial: commercialPresentation(offer).commercial,
     partNumber: row.sku,
     supplierRef: row.supplierRef,
     title: row.title,
@@ -73,7 +69,7 @@ function createDetail(row: BrakePadCatalogRow): BrakePadDetail {
     widthMm: row.widthMm,
     thicknessMm: row.thicknessMm,
     packDescription: row.position,
-    verificationStatus: "review",
+    verificationStatus: offer.contentStatus === "approved" ? "verified" : offer.contentStatus,
     fitments: row.fitments,
     specifications,
     imageUrl: row.imageUrl,
@@ -81,33 +77,23 @@ function createDetail(row: BrakePadCatalogRow): BrakePadDetail {
   };
 }
 
-function createProduct(row: BrakePadCatalogRow): Product {
+function createProduct(row: BrakePadCatalogRow, offer: CommercialOffer): Product {
   return {
-    id: `brake-pad-${row.sku.toLowerCase()}`,
+    ...commercialPresentation(offer).product,
     slug: `brake-pad-${row.sku.toLowerCase()}`,
     name: row.title,
     category: "brake-pad",
-    price: row.priceNzd,
     description: `${row.position}. Dimensions and vehicle applications are listed on the product page.`,
     detailSections: [],
     videoUrl: null,
     images: [row.imageUrl],
-    active: true,
-    visibilityStatus: "public",
-    contentStatus: "review",
-    commerceStatus: "active",
-    checkoutEnabled: true,
-    purchasable: true
+
   };
 }
 
-function createVariant(row: BrakePadCatalogRow, productId: string): ProductVariant {
+function createVariant(row: BrakePadCatalogRow, offer: CommercialOffer): ProductVariant {
   return {
-    id: `brake-pad-variant-${row.sku.toLowerCase()}`,
-    productId,
-    sku: row.sku,
-    price: row.priceNzd,
-    stock: 999,
+    ...commercialPresentation(offer).variant,
     attributes: {
       supplier_ref: row.supplierRef,
       position: row.position,
@@ -115,7 +101,6 @@ function createVariant(row: BrakePadCatalogRow, productId: string): ProductVaria
       width_mm: row.widthMm,
       thickness_mm: row.thicknessMm
     },
-    active: true
   };
 }
 
@@ -124,9 +109,4 @@ function readPosition(value: string): BrakePadPosition {
   if (normalized.startsWith("front")) return "Front";
   if (normalized.startsWith("rear")) return "Rear";
   return "Unknown";
-}
-
-function normalizeKey(value: string) {
-  // Preserve links created before these three Bendix references were corrected.
-  return value.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^(DB(?:1405|1849|2193))W$/, "$1");
 }

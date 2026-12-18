@@ -12,6 +12,7 @@ type GalleryItem = {
 export function BrakePadProductGallery({ items, illustrative }: { items: GalleryItem[]; illustrative: boolean }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const activeItem = items[activeIndex] ?? items[0];
+  if (!activeItem) return null;
 
   return (
     <div className="space-y-3 sm:space-y-4">
@@ -29,9 +30,9 @@ export function BrakePadProductGallery({ items, illustrative }: { items: Gallery
             Illustrative image
           </span>
         ) : null}
-        <span className="absolute bottom-3 left-3 rounded bg-white/95 px-3 py-1.5 text-xs font-black text-ink shadow-sm">
+        {items.length>1?<span className="absolute bottom-3 left-3 rounded bg-white/95 px-3 py-1.5 text-xs font-black text-ink shadow-sm">
           {activeItem.label}
-        </span>
+        </span>:null}
       </div>
 
       {items.length > 1 ? <div className={`grid gap-2 sm:gap-3 ${items.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>

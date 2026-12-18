@@ -1,4 +1,5 @@
-import type { Product, ProductVariant } from "@/lib/types";
+import type { Product, ProductVariant } from '@/src/domain/storefront';
+import type { CommercialState } from '@/src/interface/commerce';
 
 export type BrakePadPosition = "Front" | "Rear" | "Unknown";
 
@@ -15,6 +16,7 @@ export type BrakePadFitment = {
 };
 
 export type BrakePadDetail = {
+  commercial: CommercialState;
   product: Product;
   variant: ProductVariant;
   partNumber: string;
@@ -80,10 +82,3 @@ export function formatBrakePadDimension(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-export function splitBrakePadDisplayTitle(title: string) {
-  const match = title.match(/^(.*?)\s*·\s*(Fits\s+.+)$/i);
-
-  return match
-    ? { title: match[1].trim(), fitmentSubtitle: match[2].trim() }
-    : { title, fitmentSubtitle: "" };
-}

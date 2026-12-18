@@ -4,6 +4,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+import { formatInterchangeTitle } from "./product-title.mjs";
 
 const SOURCE_CODE = "OIL_FILTER_CATALOG_NORMALIZATION_2026_10_23";
 const DATA_SOURCE_CODE = "TOPSTAR_FILTER_CROSSREF_V3";
@@ -178,8 +179,9 @@ function identifierRow({ variantId, type, brand, value, dataSourceId, primary, c
 export function canonicalOilFilterName(row) {
   const sku = clean(row?.sku).toUpperCase();
   if (!sku) throw new Error("Oil-filter SKU is required for canonical naming.");
-  const category = normalizeConstruction(row?.category) === "spin_on" ? "Spin-On" : "Cartridge";
-  return `NexAuto ${category} Oil Filter - ${sku}`;
+  const references = splitReferences(row?.supplierRef);
+  if (!references.length) throw new Error("Oil-filter interchange reference is required for canonical naming.");
+  return formatInterchangeTitle(sku, row?.title, references);
 }
 
 function normalizeConstruction(value) {

@@ -1,5 +1,5 @@
-import {createFitmentRequestGuard} from '../../lib/application/fitment/public-api';
-import type {QuotaDecision,QuotaStore} from '../../lib/application/fitment/shared-quota';
+import {createFitmentRequestGuard} from '@/src/infrastructure/di/quota';
+import type {QuotaDecision, QuotaStore} from '@/src/domain/quota';
 export const allowedQuota:QuotaDecision={allowed:true,reason:null,retryAfterSeconds:1,limit:90,remaining:89,resetAfterSeconds:60,vehicleLimit:24,vehicleRemaining:23,dailyVehicleLimit:80,dailyVehicleRemaining:79};
 export const fixtureSecret='fixture-quota-signing-secret-0123456789abcdef';
 export function fixtureGuard(store:QuotaStore={consume:async()=>({...allowedQuota})}){

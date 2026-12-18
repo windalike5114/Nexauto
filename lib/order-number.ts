@@ -14,7 +14,7 @@ export async function allocateOrderNumber(supabase: SupabaseClient, orderId: str
 
 export function getOrderNumberFromSnapshot(snapshot: unknown) {
   if (snapshot && typeof snapshot === "object" && "order_number" in snapshot) {
-    const value = (snapshot as { order_number?: unknown }).order_number;
+    const value = snapshot.order_number;
     if (typeof value === "string" && value.trim()) return value;
   }
 

@@ -1,0 +1,98 @@
+export type CategorySlug = string;
+export type Product = {
+    sku?: string;
+    compareAtPrice?: number | null;
+    regularPrice?: number;
+    discountPercent?: number;
+    inventoryQuantity?: number;
+    id: string;
+    slug: string;
+    name: string;
+    category: CategorySlug;
+    price: number;
+    description: string;
+    detailSections: ProductDetailSection[];
+    videoUrl: string | null;
+    images: string[];
+    active: boolean;
+    visibilityStatus: "internal" | "public" | "archived";
+    contentStatus: "generated" | "review" | "approved" | "rejected";
+    commerceStatus: "catalog_only" | "enquiry" | "active" | "unavailable" | "discontinued";
+    checkoutEnabled: boolean;
+    purchasable: boolean;
+};
+export type ProductDetailSection = {
+    title: string;
+    body: string;
+};
+export type AttributeValue = string | number;
+export type ProductAttributes = Record<string, AttributeValue[]>;
+export type SelectedAttributes = Record<string, AttributeValue>;
+export type ProductVariant = {
+    compareAtPrice?: number | null;
+    regularPrice?: number;
+    discountPercent?: number;
+    id: string;
+    productId: string;
+    sku: string;
+    price: number;
+    stock: number;
+    attributes: SelectedAttributes;
+    active: boolean;
+};
+export type Category = {
+    slug: CategorySlug;
+    name: string;
+    description: string;
+};
+export type CartItem = {
+    compareAtPrice?: number | null;
+    regularPrice?: number;
+    lineId?: string;
+    productId: string;
+    variantId: string;
+    sku: string;
+    name: string;
+    category: CategorySlug;
+    qty: number;
+    price: number;
+    imageUrl?: string;
+    bundleEligible?: boolean;
+    bundleCategory?: "front-wiper-pair" | string;
+    attributes: SelectedAttributes;
+};
+export type WiperSet = {
+    regularPrice?: number;
+    discountPercent?: number;
+    inventoryQuantity?: number;
+    id: string;
+    sku: string;
+    slug: string;
+    name: string;
+    setType: "front_pair" | "front_rear_set" | "front_single";
+    driverLengthIn: number;
+    passengerLengthIn: number | null;
+    rearLengthIn: number | null;
+    price: number;
+    compareAtPrice: number | null;
+    active: boolean;
+    commerceStatus: "catalog_only" | "enquiry" | "active" | "unavailable" | "discontinued";
+    checkoutEnabled: boolean;
+    purchasable: boolean;
+};
+export type WiperRearAddon = {
+    compareAtPrice?: number | null;
+    regularPrice?: number;
+    discountPercent?: number;
+    inventoryQuantity?: number;
+    id: string;
+    slug: string;
+    name: string;
+    rearLengthIn: number;
+    price: number;
+    active: boolean;
+};
+
+export {getDefaultSelection,findMatchingVariant} from './variants';
+export {frontWiperReferencePrice,wiperReferencePrice} from './price-policy';
+export {frontWiperTitle,frontWiperListingTitle,frontWiperLengthLabel,frontWiperAttributes,frontWiperCatalogueAttributes} from './wiper-presentation';

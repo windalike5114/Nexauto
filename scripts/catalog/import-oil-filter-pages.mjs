@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
+import { canonicalOilFilterName } from "./normalize-oil-filter-catalog.mjs";
 
 const defaultSourceRoot = "C:\\Users\\Sanli\\Desktop\\database\\oilfilter";
 const options = readOptions(process.argv.slice(2));
@@ -59,7 +60,7 @@ for (const row of productRows) {
     sku,
     topstarRef,
     supplierRef,
-    title: `NexAuto ${category} Oil Filter - ${sku}`,
+    title: canonicalOilFilterName({ sku, supplierRef, title: `Oil Filter ${category} Fits ${brands}` }),
     priceNzd,
     category,
     brands,

@@ -4,11 +4,7 @@ import path from "node:path";
 import process from "node:process";
 import XLSX from "xlsx";
 
-import {
-  normalizeCatalogKey,
-  normalizeCatalogText,
-  parseVehicleCatalogRow
-} from "./vehicle-catalog-normalization.mjs";
+import { normalizeCatalogText, parseVehicleCatalogRow } from "./vehicle-catalog-normalization.mjs";
 import {
   expandCombinedModels,
   parseSeparateYearFields,

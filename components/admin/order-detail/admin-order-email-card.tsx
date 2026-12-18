@@ -1,4 +1,6 @@
-import type { AdminOrderDetailEmailEvent, AdminOrderDetailSectionError } from "@/lib/application/admin/admin-order-detail.types";
+import type {AdminOrderDetailEmailEvent} from '@/src/interface/admin';
+import {formatNewZealandDateTime} from '@/src/interface/format';
+import type {AdminOrderDetailSectionError} from '@/lib/domain/admin';
 import { AdminOrderSectionError } from "./admin-order-section-error";
 
 export function AdminOrderEmailCard({
@@ -29,7 +31,7 @@ export function AdminOrderEmailCard({
               <span className="w-fit rounded bg-white px-3 py-1 text-xs font-black uppercase tracking-[0.12em] text-steel ring-1 ring-black/10">{event.status}</span>
             </div>
             <dl className="mt-3 grid gap-2 text-xs font-bold text-steel">
-              <Meta label="Updated" value={formatDate(event.displayTimestamp)} />
+              <Meta label="Updated" value={formatNewZealandDateTime(event.displayTimestamp)} />
               <Meta label="Attempts" value={String(event.attemptCount ?? 0)} />
               <Meta label="Error" value={event.lastErrorSummary ?? event.errorCode ?? "None"} />
             </dl>
@@ -63,6 +65,3 @@ function Meta({ label, value }: { label: string; value: string }) {
   );
 }
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleString("en-NZ");
-}

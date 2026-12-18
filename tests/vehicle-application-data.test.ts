@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mapVehicleApplications, type JoinedVehicleApplication } from '../lib/application/fitment/vehicle-application-data';
-import { timeVehicleLookup } from '../lib/application/fitment/vehicle-lookup-timing';
+import {mapVehicleApplications,applicationRows, type JoinedVehicleApplication} from '@/src/infrastructure/vehicle-data';
+import {timeVehicleLookup} from '@/src/infrastructure/observability';
 
 function row(id: string, overrides: Partial<JoinedVehicleApplication['application']> = {}): JoinedVehicleApplication {
   return { application: {
@@ -19,6 +19,14 @@ test('joined data preserves the public six-level identity and excludes internal 
     engine: '1.5L Petrol 4-cyl — 1NZ-FE', variantId: 'variant', variantName: 'Wagon FWD',
     bodyStyle: 'Wagon', driveType: 'FWD', vehicleClass: 'Passenger', displayEngine: '1.5L Petrol' });
   assert.doesNotMatch(JSON.stringify(mapped), /raw_name|make_id|model_id|status|short_display_name/);
+});
+
+test('model-scoped rows retain validated identities and observed-year joins stay private',()=>{
+  const application=row('observed').application;
+  const parsed=applicationRows.parse([{...application,years:[{model_year:2015}]}]);
+  assert.deepEqual(mapVehicleApplications(parsed.map(application=>({application}))),mapVehicleApplications([{application}]));
+  assert.throws(()=>applicationRows.parse([{...application,powertrain:null}]));
+  assert.throws(()=>applicationRows.parse([{...application,model:null}]));
 });
 
 test('repeated engines do not look ambiguous, while distinct identical-label engines keep raw distinctions', () => {

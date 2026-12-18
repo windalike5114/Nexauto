@@ -5,7 +5,6 @@ import { createClient } from "@supabase/supabase-js";
 
 const APPLY = process.argv.includes("--apply");
 const ROOT = process.cwd();
-const RUN_DATE = "2026-10-24";
 const SOURCE_CODE = "VEHICLE_MODEL_IDENTITY_CORRECTION_2026_10_24";
 const OUTPUT_DIR = path.resolve(ROOT, "outputs", "vehicle-catalog-model-corrections-20261024");
 const PREFLIGHT_PATH = path.join(OUTPUT_DIR, "preflight.json");

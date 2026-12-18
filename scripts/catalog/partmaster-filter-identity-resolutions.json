@@ -1,0 +1,14 @@
+[
+  {
+    "id": "AQUA_NHP10_HATCHBACK_20261030",
+    "make": "TOYOTA",
+    "models": ["AQUA"],
+    "chassis": ["NHP10", "NHP10R"],
+    "engine_code": "1NZFXE",
+    "original_body": "hatch",
+    "body": "hatch",
+    "reason": "Original workbook HATCHBACK and Toyota manufacturer specification agree; replay 4 Door Sedan is a source label error.",
+    "source_url": "https://www.toyota-global.com/company/history_of_toyota/75years/vehicle_lineage/car/id60017505/index.html",
+    "verified_at": "2026-10-30"
+  }
+]

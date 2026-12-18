@@ -1,19 +1,17 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import {NextRequest} from 'next/server';
 import test from "node:test";
-import { getSafeAuthErrorMessage } from "../lib/domain/account/auth-errors";
+import { getSafeAuthErrorMessage } from "../src/interface/auth";
 import {
   getAuthCallbackRedirectTarget,
   getAuthCallbackUrl,
   parsePasswordResetInput,
   parseSignInInput,
   parseSignUpInput
-} from "../lib/domain/account/auth.schema";
+} from "../src/interface/auth";
 
-const accountAuthComponent = readFileSync("components/account-auth.tsx", "utf8");
-const checkoutSuccessComponent = readFileSync("components/checkout-success-actions.tsx", "utf8");
-const callbackRoute = readFileSync("app/auth/callback/route.ts", "utf8");
-const middlewareClient = readFileSync("utils/supabase/middleware.ts", "utf8");
+import {makeAuthCallbackHandler} from '../src/interface/auth';
+import {updateSession} from '../src/infrastructure/di/session-middleware';
 
 test("sign-up input normalizes email and trims name", () => {
   const input = parseSignUpInput({
@@ -82,30 +80,30 @@ test("auth errors are mapped to safe customer-facing messages", () => {
   );
 });
 
-test("auth callback exchanges code for a session and rejects unsafe next URLs", () => {
-  assert.match(callbackRoute, /exchangeCodeForSession\(code\)/);
-  assert.match(callbackRoute, /getAuthCallbackRedirectTarget/);
-  assert.match(callbackRoute, /invalid-link/);
-  assert.doesNotMatch(callbackRoute, /requestUrl\.searchParams\.get\("next"\)\s*\)/);
+test('auth callback exchanges one code, rejects ambiguous codes and restricts redirect targets',async()=>{
+ const codes:string[]=[];
+ const handler=makeAuthCallbackHandler(async code=>{codes.push(code);return code==='valid';});
+ for(const next of ['/account','https://evil.invalid','//evil.invalid','/\\evil']){
+  const response=await handler(new Request('https://shop.test/auth/callback?'+new URLSearchParams({code:'valid',next})));
+  assert.equal(response.headers.get('location'),'https://shop.test'+(next==='/account'?next:'/account'));
+  assert.match(response.headers.get('cache-control')??'',/private.*no-store/);
+ }
+ for(const query of ['','code=bad','code=valid&code=other']){
+  const response=await handler(new Request('https://shop.test/auth/callback?'+query));
+  assert.equal(response.headers.get('location'),'https://shop.test/account?auth=invalid-link');
+ }
+ assert.equal(codes.length,5);
 });
 
-test("account registration entry uses auth callback and safe errors", () => {
-  assert.match(accountAuthComponent, /getAuthCallbackUrl\(window\.location\.origin, "\/account"\)/);
-  assert.match(accountAuthComponent, /parseSignUpInput/);
-  assert.match(accountAuthComponent, /parseSignInInput/);
-  assert.match(accountAuthComponent, /parsePasswordResetInput/);
-  assert.match(accountAuthComponent, /getSafeAuthErrorMessage/);
-  assert.doesNotMatch(accountAuthComponent, /setMessage\(error\.message\)/);
-});
-
-test("middleware treats stale Supabase refresh cookies as signed out", () => {
-  assert.match(middlewareClient, /try\s*{\s*await supabase\.auth\.getUser\(\);/s);
-  assert.match(middlewareClient, /catch\s*{/);
-});
-
-test("checkout success registration uses the same account auth validation and callback", () => {
-  assert.match(checkoutSuccessComponent, /parseSignUpInput/);
-  assert.match(checkoutSuccessComponent, /getAuthCallbackUrl\(window\.location\.origin, "\/account"\)/);
-  assert.match(checkoutSuccessComponent, /getSafeAuthErrorMessage/);
-  assert.doesNotMatch(checkoutSuccessComponent, /setMessage\(error\.message\)/);
+test("middleware treats stale Supabase refresh cookies as signed out", async () => {
+  const expiry=Math.floor(Date.now()/1000)-60;
+  const token=[Buffer.from('{"alg":"HS256"}').toString('base64url'),Buffer.from(JSON.stringify({exp:expiry,sub:'11111111-1111-4111-8111-111111111111'})).toString('base64url'),'synthetic'].join('.');
+  const session={access_token:token,refresh_token:'expired-refresh',token_type:'bearer',expires_in:3600,expires_at:expiry};
+  const request=new NextRequest('https://shop.test/account',{headers:{cookie:'sb-127-auth-token=base64-'+Buffer.from(JSON.stringify(session)).toString('base64url')}});
+  let refreshes=0;
+  const response=await updateSession(request,{url:'http://127.0.0.1:54321',key:'synthetic',transport:async()=>{
+    refreshes++;return Response.json({code:'refresh_token_not_found',message:'Refresh token not found'},{status:400});
+  }});
+  assert.equal(response.status,200);assert.equal(refreshes,1);
+  assert(response.cookies.getAll().every(cookie=>cookie.value===''));
 });

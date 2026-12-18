@@ -1,5 +1,14 @@
 import type { Metadata } from "next";
-import { StorefrontCatalogPage, type StorefrontParams } from "@/components/storefront-catalog-page";
+import { StorefrontCatalogPage, type StorefrontParams } from "@/app/shop/catalogue-page";
+import { cataloguePageMetadata,obsoleteCatalogueLocation } from '@/src/interface/seo';
+import {permanentRedirect} from 'next/navigation';
+import {appRoute} from '@/src/interface/navigation';
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Shop All Auto Parts", description: "Browse NexAutoParts by category, specification, SKU or vehicle." };
-export default async function ShopPage({ searchParams }: { searchParams: Promise<StorefrontParams> }) { return <StorefrontCatalogPage params={await searchParams}/>; }
+export async function generateMetadata({ searchParams }: { searchParams: Promise<StorefrontParams> }): Promise<Metadata> {
+  return cataloguePageMetadata(await searchParams);
+}
+export default async function ShopPage({ searchParams }: { searchParams: Promise<StorefrontParams> }) {
+  const params=await searchParams,location=obsoleteCatalogueLocation(params);
+  if(location)permanentRedirect(appRoute(location));
+  return <StorefrontCatalogPage params={params}/>;
+}

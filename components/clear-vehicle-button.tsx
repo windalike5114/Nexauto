@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useVehicleContext } from '@/components/vehicle-context-provider';
+import { useVehicleContext } from '@/components/vehicle-context';
 
 export function ClearVehicleButton({ href }: { href: string }) {
   const { clearVehicle } = useVehicleContext();

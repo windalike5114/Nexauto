@@ -17,7 +17,7 @@ export function ScrollReveal({ children, delayMs = 0, className = "" }: { childr
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
+        if (entry?.isIntersecting) {
           setVisible(true);
           observer.disconnect();
         }
@@ -28,6 +28,6 @@ export function ScrollReveal({ children, delayMs = 0, className = "" }: { childr
     return () => observer.disconnect();
   }, []);
 
-  const style = { "--reveal-delay": `${delayMs}ms` } as CSSProperties;
+  const style:CSSProperties & {"--reveal-delay":string} = {"--reveal-delay":`${delayMs}ms`};
   return <div ref={ref} style={style} className={`${className} ${ready ? (visible ? "reveal-visible" : "reveal-pending") : ""}`}>{children}</div>;
 }

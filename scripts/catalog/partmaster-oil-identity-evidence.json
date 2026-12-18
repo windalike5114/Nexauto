@@ -1,0 +1,13 @@
+[
+  {
+    "make": "TOYOTA",
+    "series": "ZVW35",
+    "engine_code": "2ZRFXE",
+    "model": "Prius PHV",
+    "release_date": "2012-01-30",
+    "minimum_supported_year": 2012,
+    "source_url": "https://www.toyota-global.com/company/history_of_toyota/75years/vehicle_lineage/car/id60017474/index.html",
+    "verified_at": "2026-10-30",
+    "action": "review_application_years_preceding_manufacturer_release; preserve_catalogue_and_denominator"
+  }
+]

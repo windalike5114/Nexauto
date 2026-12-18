@@ -7,7 +7,8 @@ const dir='outputs/pending-update-release-20261028',candidate=process.argv.inclu
 const deploy=JSON.parse(fs.readFileSync(`${dir}/candidate-deployment.json`,'utf8').replace(/^\uFEFF/,'')).deployment;
 const base=candidate?deploy.url:'https://nexautoparts.co.nz';
 const cli='C:/Users/Sanli/AppData/Local/npm-cache/_npx/46dba4b4f8747427/node_modules/vercel/dist/index.js';
-let cookie='';const checks:any[]=[];
+type ReleaseCheck = { route: string; method: string; status: number; protection: string | null };
+let cookie='';const checks:ReleaseCheck[]=[];
 async function request(route:string,method='GET',data?:unknown){
  const headers:Record<string,string>={...(cookie?{cookie}:{}),...(data?{'content-type':'application/json'}:{})};
  let status:number,h:Headers,body:string;

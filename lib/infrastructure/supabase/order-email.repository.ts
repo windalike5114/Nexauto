@@ -1,113 +1,58 @@
-import type { FinalisedOrder } from "@/lib/application/orders/finalise-paid-order";
-import type { OrderEmailService } from "@/lib/application/webhooks/process-stripe-event";
-import { getNextRetryAt } from "@/lib/config/retry-policy";
-import { emailAddresses } from "@/lib/email/config";
-import { sendNewOrderAlertEmail } from "@/lib/email/templates/new-order-alert";
-import { sendOrderConfirmationEmail } from "@/lib/email/templates/order-confirmation";
-import { createSupabaseAdminClient } from "@/lib/supabase";
+import type {SupabaseClient} from '@supabase/supabase-js';
+import type {OrderEmailDelivery} from '@/lib/domain/email';
+type RepositoryDependencies={database:()=>SupabaseClient;delivery:OrderEmailDelivery;alertRecipient:string};
+import type {FinalisedOrder} from '@/lib/domain/orders';
+import type {OrderEmailService} from '@/lib/domain/webhooks';
+import {getNextRetryAt} from '@/lib/domain/recovery';
 
-export function createSupabaseOrderEmailService(): OrderEmailService {
-  return {
-    async sendOrderConfirmation(order) {
+
+
+
+import {z} from 'zod';
+const attemptRowSchema=z.object({attempt_count:z.number().int().nonnegative().nullable()}).nullable();
+const databaseRowSchema:z.ZodType<"claimed" | "already_sent" | "already_sending" | "not_claimed">=z.union([z.literal("claimed"),z.literal("already_sent"),z.literal("already_sending"),z.literal("not_claimed")]);
+const databaseRowSchema1:z.ZodType<string | null>=z.union([z.null(),z.string()]);
+
+
+export function createSupabaseOrderEmailService(deps:RepositoryDependencies):OrderEmailService{return {sendOrderConfirmation:(order)=>repositorySendOrderConfirmation(deps,order),
+sendNewOrderAlert:(order)=>repositorySendNewOrderAlert(deps,order)};}
+async function repositorySendOrderConfirmation(deps:RepositoryDependencies,order:Parameters<(OrderEmailService)['sendOrderConfirmation']>[0]):ReturnType<(OrderEmailService)['sendOrderConfirmation']>{
       if (!order.email) return "skipped";
-      const claim = await claimEmail(order);
+      const claim = await claimEmail(deps,order);
 
       if (claim.status !== "claimed") {
         return "skipped";
       }
 
       try {
-        await sendOrderConfirmationEmail({
-          orderId: order.orderId,
-          emailEventId: claim.emailEventId,
-          orderNumber: order.orderNumber,
-          email: order.email,
-          customerName: order.customerName,
-          createdAt: new Date().toISOString(),
-          currency: order.currency,
-          subtotal: order.subtotal,
-          total: order.total,
-          status: "paid",
-          shippingAddress: order.shippingAddress,
-          billingAddress: order.billingAddress,
-          items: order.items.map((item) => ({
-            sku: item.sku,
-            productName: item.product_name,
-            qty: item.qty,
-            unitPrice: item.unit_price,
-            lineTotal: item.line_total,
-            attributes: item.attributes
-          })),
-          vehicle: order.vehicle?.make && order.vehicle.model && order.vehicle.year
-            ? {
-                make: String(order.vehicle.make),
-                model: String(order.vehicle.model),
-                year: Number(order.vehicle.year),
-                series: optionalString(order.vehicle.series),
-                body: optionalString(order.vehicle.body)
-              }
-            : null
-        });
+        await deps.delivery.confirmation(order,claim.emailEventId);
         return "sent";
       } catch {
-        await markEmailFailed(order.orderId);
-        return "failed_retryable";
-      }
-    },
-
-    async sendNewOrderAlert(order) {
-      const claim = await claimInternalOrderAlert(order);
-
-      if (claim.status !== "claimed") {
-        return "skipped";
-      }
-
-      try {
-        await sendNewOrderAlertEmail({
-          orderId: order.orderId,
-          orderNumber: order.orderNumber,
-          customerEmail: order.email,
-          customerName: order.customerName,
-          createdAt: new Date().toISOString(),
-          currency: order.currency,
-          subtotal: order.subtotal,
-          total: order.total,
-          shippingAddress: order.shippingAddress,
-          billingAddress: order.billingAddress,
-          emailEventId: claim.emailEventId,
-          items: order.items.map((item) => ({
-            sku: item.sku,
-            productName: item.product_name,
-            qty: item.qty,
-            lineTotal: item.line_total,
-            attributes: item.attributes
-          })),
-          vehicle: order.vehicle?.make && order.vehicle.model && order.vehicle.year
-            ? {
-                make: String(order.vehicle.make),
-                model: String(order.vehicle.model),
-                year: Number(order.vehicle.year),
-                series: optionalString(order.vehicle.series),
-                body: optionalString(order.vehicle.body)
-              }
-            : null
-        });
-        return "sent";
-      } catch {
-        await markInternalAlertFailed(order.orderId);
+        await markEmailFailed(deps,order.orderId);
         return "failed_retryable";
       }
     }
-  };
-}
 
-function optionalString(value: unknown) {
-  const normalized = value === null || value === undefined ? "" : String(value).trim();
-  return normalized || undefined;
-}
+async function repositorySendNewOrderAlert(deps:RepositoryDependencies,order:Parameters<(OrderEmailService)['sendNewOrderAlert']>[0]):ReturnType<(OrderEmailService)['sendNewOrderAlert']>{
+      const claim = await claimInternalOrderAlert(deps,order);
 
-async function claimEmail(order: FinalisedOrder) {
-  const supabase = getAdmin();
+      if (claim.status !== "claimed") {
+        return "skipped";
+      }
+
+      try {
+        await deps.delivery.alert(order,claim.emailEventId);
+        return "sent";
+      } catch {
+        await markInternalAlertFailed(deps,order.orderId);
+        return "failed_retryable";
+      }
+    }
+
+
+
+async function claimEmail(deps:RepositoryDependencies,order: FinalisedOrder) {
+  const supabase = deps.database();
   const { data, error } = await supabase.rpc("claim_email_event", {
     p_dedupe_key: `order_confirmation:${order.orderId}`,
     p_type: "order_confirmation",
@@ -121,20 +66,21 @@ async function claimEmail(order: FinalisedOrder) {
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   return {
-    status: row?.claim_status as "claimed" | "already_sent" | "already_sending" | "not_claimed",
-    emailEventId: row?.email_event_id as string | null
+    status: databaseRowSchema.parse(row?.claim_status),
+    emailEventId: databaseRowSchema1.parse(row?.email_event_id)
   };
 }
 
-async function markEmailFailed(orderId: string) {
-  const supabase = getAdmin();
-  const { data } = await supabase
+async function markEmailFailed(deps:RepositoryDependencies,orderId: string) {
+  const supabase = deps.database();
+  const { data,error:readError } = await supabase
     .from("email_events")
     .select("attempt_count")
     .eq("dedupe_key", `order_confirmation:${orderId}`)
     .maybeSingle();
-  const attemptCount = Number(data?.attempt_count ?? 0);
-  await supabase
+  if(readError)throw readError;
+  const attemptCount = attemptRowSchema.parse(data)?.attempt_count??0;
+  const {error}=await supabase
     .from("email_events")
     .update({
       status: "failed_retryable",
@@ -144,14 +90,15 @@ async function markEmailFailed(orderId: string) {
       updated_at: new Date().toISOString()
     })
     .eq("dedupe_key", `order_confirmation:${orderId}`);
+  if(error)throw error;
 }
 
-async function claimInternalOrderAlert(order: FinalisedOrder) {
-  const supabase = getAdmin();
+async function claimInternalOrderAlert(deps:RepositoryDependencies,order: FinalisedOrder) {
+  const supabase = deps.database();
   const { data, error } = await supabase.rpc("claim_email_event", {
     p_dedupe_key: `order_internal_notification:${order.orderId}`,
     p_type: "order_internal_notification",
-    p_recipient: emailAddresses.orders,
+    p_recipient: deps.alertRecipient,
     p_subject: `New paid order - ${order.orderNumber}`,
     p_order_id: order.orderId,
     p_customer_id: null,
@@ -161,20 +108,21 @@ async function claimInternalOrderAlert(order: FinalisedOrder) {
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   return {
-    status: row?.claim_status as "claimed" | "already_sent" | "already_sending" | "not_claimed",
-    emailEventId: row?.email_event_id as string | null
+    status: databaseRowSchema.parse(row?.claim_status),
+    emailEventId: databaseRowSchema1.parse(row?.email_event_id)
   };
 }
 
-async function markInternalAlertFailed(orderId: string) {
-  const supabase = getAdmin();
-  const { data } = await supabase
+async function markInternalAlertFailed(deps:RepositoryDependencies,orderId: string) {
+  const supabase = deps.database();
+  const { data,error:readError } = await supabase
     .from("email_events")
     .select("attempt_count")
     .eq("dedupe_key", `order_internal_notification:${orderId}`)
     .maybeSingle();
-  const attemptCount = Number(data?.attempt_count ?? 0);
-  await supabase
+  if(readError)throw readError;
+  const attemptCount = attemptRowSchema.parse(data)?.attempt_count??0;
+  const {error}=await supabase
     .from("email_events")
     .update({
       status: "failed_retryable",
@@ -184,10 +132,5 @@ async function markInternalAlertFailed(orderId: string) {
       updated_at: new Date().toISOString()
     })
     .eq("dedupe_key", `order_internal_notification:${orderId}`);
-}
-
-function getAdmin() {
-  const supabase = createSupabaseAdminClient();
-  if (!supabase) throw new Error("Supabase service role key is not configured.");
-  return supabase;
+  if(error)throw error;
 }

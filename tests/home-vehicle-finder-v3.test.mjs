@@ -2,100 +2,92 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const vehicleCatalog = readFileSync("lib/queries/vehicle-catalog.ts", "utf8");
-const vehicleProductFitment = readFileSync("lib/queries/vehicle-product-fitment.ts", "utf8");
-const finder = readFileSync("components/vehicle-parts-finder.tsx", "utf8");
-const partsPage = readFileSync("app/parts/page.tsx", "utf8");
-const partsBrowser = readFileSync("components/compatible-parts-browser.tsx", "utf8");
-const applicationRoute = readFileSync("app/api/vehicles/applications/route.ts", "utf8");
-const catalogRoute = readFileSync("app/api/vehicles/catalog/route.ts", "utf8");
-const vehicleContext = readFileSync("lib/vehicle-context.ts", "utf8");
-const serverVehicleContext = readFileSync("lib/server/vehicle-context.ts", "utf8");
-const vehicleContextSynchronizer = readFileSync("components/vehicle-context-synchronizer.tsx", "utf8");
-const layout = readFileSync("app/layout.tsx", "utf8");
-const siteHeader = readFileSync("components/site-header.tsx", "utf8");
-const shopPage = readFileSync("app/shop/page.tsx", "utf8");
+const source = (path) => readFileSync(path, "utf8");
+const vehicleCatalog = source("src/infrastructure/vehicle/applications.ts");
+const publicCatalog = source("src/infrastructure/vehicle/public-catalog.ts");
+const composition = source("src/infrastructure/di/vehicle/index.ts");
+const storefrontQuery = source("src/interface/catalogue-match/index.ts");
+const catalogueComposition = source("src/infrastructure/di/catalogue/index.ts");
+const storefrontPage = source("app/shop/catalogue-page.tsx");
+const applicationRoute = source("app/api/vehicles/applications/route.ts");
+const catalogRoute = source("app/api/vehicles/catalog/route.ts");
 
-test("home vehicle finder reads only the latest NexAuto vehicle library", () => {
-  assert.match(vehicleCatalog, /NEXAUTO_V4:%/);
-  assert.match(vehicleCatalog, /\.like\("source_application_key", VEHICLE_CATALOG_SOURCE_PATTERN\)/);
-  assert.match(finder, /vehicleCatalogApiVersion = "v4"/);
-  assert.match(vehicleContext, /nexauto\.vehicle-context\.v3/);
+// Wiring checks complement the behavioural suites in vehicle-application-data,
+// vehicle-catalog-security, global-vehicle-context and storefront-page. They do
+// not substitute for the browser acceptance of the vehicle selection flow.
+test("vehicle finder routes use the V5 scoped catalogue providers", () => {
+  assert.match(catalogRoute, /vehicleCatalogGET as GET/);
+  assert.match(composition, /createCatalogHandler\(lookup, vehicleCatalogGuard\)/);
+  for (const provider of ["listPublicVehicleMakes", "listPublicVehicleModels", "listPublicVehicleYears"]) {
+    assert.ok(publicCatalog.includes(provider));
+  }
+  assert.match(applicationRoute, /vehicleApplicationsGET as GET/);
+  assert.match(composition, /createApplicationsHandler\(lookup, vehicleEndpointGuard\('applications'\)\)/);
+  assert.match(composition, /makeVehicleLookup\(vehicleRepository\)/);
+  assert.match(source('src/infrastructure/vehicle/repository.ts'), /makeApplicationQuery\(database, navigation.models\)/);
+  for (const query of [vehicleCatalog, publicCatalog]) {
+    assert.doesNotMatch(query, /NEXAUTO_V4|vehicle_fitment_applications|vehicle_generations/);
+  }
 });
 
-test("selected vehicles filter products through published canonical fitments", () => {
-  assert.match(vehicleProductFitment, /listVehicleCatalogApplicationIds/);
-  assert.match(vehicleProductFitment, /\.from\("vehicle_product_fitments"\)/);
-  assert.match(vehicleProductFitment, /\.eq\("fitment_status", "published"\)/);
-  assert.match(partsPage, /listAllProductsForVehicle/);
+test("storefront matching delegates published V5 evidence to the shared layered rules", () => {
+  const repository=source('src/infrastructure/fitment/repository.ts');
+  assert.match(repository, /\.from\('vehicle_catalog_product_fitments'\)/);
+  assert.match(repository, /\.in\('application_id',selected\)/);
+  assert.match(repository, /\.eq\('fitment_status','published'\)/);
+  assert.match(storefrontQuery, /fitmentAccess\(ids, entries.map\(catalogueFitmentProduct\)\)/);
+  assert.match(catalogueComposition, /resolveVehicleSelection\(vehicle\)/);
+  assert.match(catalogueComposition, /matchStorefrontCatalogue\(entries,resolved.vehicle,resolved.applications\)/);
+  assert.doesNotMatch(storefrontQuery, /\.from\('vehicle_product_fitments'\)/);
 });
 
-test("finder follows the latest vehicle backbone fields through an exact application id", () => {
-  assert.match(vehicleCatalog, /chassisCodes: string\[\]/);
-  assert.match(vehicleCatalog, /bodyConfiguration: string/);
-  assert.match(vehicleCatalog, /engine: string/);
-  assert.match(applicationRoute, /listVehicleCatalogApplications/);
-  assert.match(finder, /Chassis \/ code/);
-  assert.match(finder, /Body \/ drivetrain/);
-  assert.match(finder, /getApplicationChassisLabel/);
-  assert.match(finder, /new Map<string, VehicleApplicationOption>/);
-  assert.match(finder, /applicationId: selectedApplication\.id/);
-  assert.match(finder, /router\.push\(partsHref/);
+test("application lookup scopes exact year and active make/model membership before mapping", () => {
+  assert.match(vehicleCatalog, /\.from\('vehicle_catalog_applications'\)\.select\(vehicleApplicationProjection\)/);
+  assert.match(vehicleCatalog, /\.in\('model_id', model.modelIds\)\.eq\('years.model_year', year\)/);
+  assert.match(vehicleCatalog, /\.eq\('model.make_id', makeId\)/);
+  assert.match(vehicleCatalog, /\.eq\('status', 'active'\)\.eq\('model.status', 'active'\)/);
+  assert.match(vehicleCatalog, /\.eq\('model.make.status', 'active'\)/);
+  assert.match(vehicleCatalog, /mapVehicleApplications/);
+  assert.match(vehicleCatalog, /\.limit\(501\)/);
 });
 
-test("selected vehicle persists across product categories until the customer changes it", () => {
-  assert.match(vehicleContext, /Max-Age=31536000/);
-  assert.match(vehicleContext, /SameSite=Lax/);
-  assert.match(serverVehicleContext, /await cookies\(\)/);
-  assert.match(partsPage, /readStoredVehicleContext/);
-  assert.match(partsPage, /parseVehicleSelection\(queryVehicle\) \? queryVehicle : toPartsSearchParams\(storedVehicle\)/);
-  assert.match(partsPage, /VehicleContextSynchronizer/);
-  assert.match(partsBrowser, /All Parts/);
-  assert.match(partsBrowser, /Wipers/);
-  assert.match(partsBrowser, /Batteries/);
-  assert.match(partsBrowser, /Filters/);
-  assert.match(partsBrowser, /window\.history\.pushState/);
-  assert.match(partsBrowser, /partsTabRequestedEvent/);
-  assert.match(siteHeader, /handleCategoryNavigation/);
-  assert.match(siteHeader, /new CustomEvent\(partsTabRequestedEvent/);
-  assert.match(siteHeader, /\["All Products", "\/shop"\]/);
-  assert.match(siteHeader, /aria-label="Product category"/);
-  assert.doesNotMatch(partsBrowser, /role="tablist"/);
-  assert.match(shopPage, /aria-label="Product results tools"/);
-  assert.match(shopPage, /aria-label="Sort products"/);
-  assert.match(vehicleContextSynchronizer, /saveVehicleContext\(vehicle\)/);
+test("catalogue pages use the server-validated shared vehicle rather than old URL selections", () => {
+  const serverContext = source("lib/server/vehicle-context.ts");
+  const composition=source('src/infrastructure/di/vehicle-selection/index.ts');
+  assert.match(serverContext, /readStoredVehicleContext,readVehicleContextState/);
+  assert.match(composition, /await cookies\(\)/);
+  assert.match(composition, /parse:parseEncodedVehicleContext,resolve:resolveVehicleSelection/);
+  assert.match(storefrontPage, /const vehicle=await readStoredVehicleContext\(\)/);
+  assert.match(source('app/parts/page.tsx'), /permanentRedirect\(appRoute\(legacyCatalogueLocation\(await searchParams\)\)\)/);
+  assert.match(source('app/shop/page.tsx'), /StorefrontCatalogPage params=\{params\}/);
+  assert.doesNotMatch(storefrontPage, /parseVehicleSelection|queryVehicle/);
+});
+
+test("shared layout owns the vehicle context and selection editor", () => {
+  const layout = source("app/layout.tsx");
+  const bar = source("components/vehicle-selection-bar.tsx");
+  assert.match(layout, /VehicleContextProvider bootstrap=\{bootstrap\}/);
   assert.match(layout, /<VehicleSelectionBar \/>/);
+  assert.match(bar, /vehicleContextDetails\(vehicle\)/);
+  assert.match(bar, /VehicleFinder/);
+  assert.match(bar, /onSelect=\{selection=>selectVehicle\(selection,vehicleSelectionDestination\(pathname\)\)\}/);
 });
 
-test("selected vehicle details use the compact catalogue hero layout", () => {
-  assert.match(partsPage, /lg:grid-cols-\[1\.08fr_0\.92fr\]/);
-  assert.match(partsPage, /Chassis: \{vehicle\.chassis\}/);
-  assert.match(partsPage, /id="change-vehicle"/);
-  assert.doesNotMatch(partsPage, /Select your vehicle once\. Browse every confirmed match/);
+test("catalogue providers cache bounded reads and filter model/year scope in the database", () => {
+  assert.match(publicCatalog, /unstable_cache/);
+  assert.match(publicCatalog, /\.eq\('make_id',makeId\)/);
+  assert.match(publicCatalog, /\.eq\('library_id','standard'\)\.eq\('status','active'\)/);
+  assert.match(publicCatalog, /\.from\('vehicle_catalog_model_years'\)/);
+  assert.match(publicCatalog, /\.eq\('make_id',makeId\)\.in\('model_id',model.modelIds\)/);
+  assert.match(publicCatalog, /\.limit\(1,\{referencedTable:'applications'\}\)/);
+  assert.match(publicCatalog, /\.limit\(1,\{referencedTable:'applications.years'\}\)/);
+  assert.match(publicCatalog, /data.length > 500/);
 });
 
-test("vehicle catalogue endpoints filter in the database and reuse catalogue reads", () => {
-  assert.match(vehicleCatalog, /unstable_cache/);
-  assert.match(vehicleCatalog, /listVehicleCatalogIndex/);
-  assert.match(vehicleCatalog, /vehicle_generations\.vehicle_models\.make_id/);
-  assert.match(vehicleCatalog, /vehicle_generations\.vehicle_models\.id/);
-  assert.match(vehicleCatalog, /year_end\.is\.null,year_end\.gte/);
-  assert.match(finder, /vehicleRequestCache/);
-  assert.match(finder, /\/api\/vehicles\/catalog/);
-  assert.doesNotMatch(finder, /\/api\/vehicles\/models/);
-  assert.doesNotMatch(finder, /\/api\/vehicles\/years/);
-  assert.match(catalogRoute, /listVehicleCatalogIndex/);
-  assert.match(finder, /router\.prefetch/);
-});
-
-test("high-confidence wiper recommendations remain a non-purchasable review demo", () => {
+test("high-confidence wiper evidence stays in the review dataset", () => {
   const demoRows = JSON.parse(readFileSync("data/wiper-high-confidence-demo.json", "utf8"));
   const zwe = demoRows.find((row) => row.chassisCodes.includes("ZWE211") && row.chassisCodes.includes("ZWE219"));
-  const demoCard = readFileSync("components/compatible-part-card.tsx", "utf8");
   assert.equal(demoRows.length, 80);
   assert.equal(zwe.confidence, 0.8);
   assert.deepEqual(zwe.suggestedConfiguration, { driverLengthIn: 28, passengerLengthIn: 14, rearLengthIn: null });
-  assert.match(demoCard, /Ordering disabled/);
-  assert.match(demoCard, /not confirmed/);
-  assert.doesNotMatch(demoCard, /WiperReviewDemoCard[\s\S]*addToCart/i);
 });

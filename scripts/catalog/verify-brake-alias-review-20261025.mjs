@@ -1,5 +1,4 @@
 // Read-only recovery/final verification. NEVER rerun the apply command to retry verification.
-import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {OUT,read,put,client,all,hash} from './review-brake-alias-groups-20261025.mjs';

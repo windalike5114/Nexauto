@@ -1,5 +1,12 @@
 import type { Metadata } from "next";
-import { StorefrontCatalogPage, type StorefrontParams } from "@/components/storefront-catalog-page";
+import type { StorefrontParams } from "@/app/shop/catalogue-page";
+import {permanentRedirect} from 'next/navigation';
+import {appRoute} from '@/src/interface/navigation';
+import { cataloguePageMetadata,legacyCatalogueLocation } from '@/src/interface/seo';
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Parts for Your Vehicle", description: "Find confirmed matches and compare vehicle-specific options." };
-export default async function PartsPage({ searchParams }: { searchParams: Promise<StorefrontParams> }) { return <StorefrontCatalogPage params={await searchParams}/>; }
+export async function generateMetadata({ searchParams }: { searchParams: Promise<StorefrontParams> }): Promise<Metadata> {
+  return cataloguePageMetadata(await searchParams);
+}
+export default async function PartsPage({ searchParams }: { searchParams: Promise<StorefrontParams> }) {
+  permanentRedirect(appRoute(legacyCatalogueLocation(await searchParams)));
+}

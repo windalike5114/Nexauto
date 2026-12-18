@@ -43,7 +43,6 @@ const appById = new Map(applications.map((row) => [row.application_id, row]));
 const yearsByApp = groupBy(years, (row) => row.application_id);
 const provenanceByApp = groupBy(provenance, (row) => row.application_id);
 const productsByApp = groupBy(products, (row) => row.application_id);
-const wipersByApp = groupBy(wipers, (row) => row.application_id);
 const referencesByApp = groupBy(references, (row) => row.application_id);
 const configByKey = new Map(configs.map((row) => [row.configuration_key, row]));
 const allCanonicalKeys = new Set(allApplications.filter((row) => row.status === "active" && !targetIds.includes(row.application_id)).map((row) => row.canonical_key));

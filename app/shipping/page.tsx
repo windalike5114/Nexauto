@@ -1,14 +1,16 @@
+import { publicPageMetadata } from "@/src/interface/seo";
 import type { Metadata } from "next";
 import { HelpCta, InfoPage, InfoSection } from "@/components/info-page";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   title: "Shipping Information",
-  description: "NexAutoParts shipping information, order processing times, delivery coverage, tracking, and damaged delivery guidance."
-};
+  description: "NexAutoParts shipping information, order processing times, delivery coverage, tracking, and damaged delivery guidance.",
+  path: "/shipping",
+});
 
 export default function ShippingPage() {
   return (
-    <InfoPage eyebrow="Shipping Information" title="Fast, clear delivery for New Zealand drivers" intro="At NexAutoParts, we understand that getting your vehicle back on the road quickly matters. We aim to process and dispatch orders efficiently while keeping you informed throughout delivery.">
+    <InfoPage title="Shipping Information">
       <InfoSection title="Order Processing">
         <p>Most in-stock orders are processed within 1 business day after payment has been successfully received.</p>
         <p>Orders placed during weekends or public holidays will be processed on the next business day. During promotional events or periods of high demand, processing times may be slightly longer.</p>
@@ -27,7 +29,8 @@ export default function ShippingPage() {
         <p>Delivery estimates are a guide only and may vary due to courier operations, weather, or public holidays.</p>
       </InfoSection>
       <InfoSection title="Shipping Costs and Tracking">
-        <p>Standard New Zealand shipping is NZ$8. During launch or promotional campaigns, this shipping charge may be waived and shown as a discount during checkout.</p>
+        <p>Free NZ shipping on orders of NZ$50 or more after discounts.</p>
+        <ul><li>Below NZ$50 — Auckland: NZ$3</li><li>Rest of North Island: NZ$5</li><li>South Island: NZ$9</li></ul>
         <p>Once your order has been dispatched, you will receive courier information, a tracking number, and a tracking link where available.</p>
       </InfoSection>
       <InfoSection title="Damaged Deliveries">

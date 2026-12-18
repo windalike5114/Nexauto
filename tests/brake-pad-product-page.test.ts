@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildBrakePadSpecifications, splitBrakePadDisplayTitle } from "../lib/brake-pad";
+import { buildBrakePadSpecifications } from "../lib/brake-pad";
 
 test("buildBrakePadSpecifications renders supplier-listed CDB1422 dimensions", () => {
   const specifications = buildBrakePadSpecifications({
@@ -38,19 +38,3 @@ test("buildBrakePadSpecifications omits unknown values instead of rendering N/A"
   assert.equal(JSON.stringify(specifications).includes("N/A"), false);
 });
 
-test("splitBrakePadDisplayTitle moves the Fits summary into a subtitle", () => {
-  assert.deepEqual(
-    splitBrakePadDisplayTitle("DB1149 Front Brake Pad Set · 119.2 × 74 × 15 mm · Fits Toyota Hilux, Land Cruiser"),
-    {
-      title: "DB1149 Front Brake Pad Set · 119.2 × 74 × 15 mm",
-      fitmentSubtitle: "Fits Toyota Hilux, Land Cruiser"
-    }
-  );
-});
-
-test("splitBrakePadDisplayTitle leaves titles without a Fits summary unchanged", () => {
-  assert.deepEqual(splitBrakePadDisplayTitle("Front Brake Pad Set"), {
-    title: "Front Brake Pad Set",
-    fitmentSubtitle: ""
-  });
-});

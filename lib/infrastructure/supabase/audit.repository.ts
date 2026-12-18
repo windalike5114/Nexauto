@@ -1,20 +1,10 @@
-import { createSupabaseAdminClient } from "@/lib/supabase";
-
-export type AuditEventInput = {
-  eventType: string;
-  entityType: string;
-  entityId?: string | null;
-  actorType: "system" | "admin" | "cron";
-  actorId?: string | null;
-  summary: string;
-  metadata?: Record<string, unknown>;
-};
-
-export async function writeSystemAuditEvent(input: AuditEventInput) {
-  const supabase = createSupabaseAdminClient();
-  if (!supabase) return;
-
-  await supabase.from("system_audit_events").insert({
+import type {SupabaseClient} from '@supabase/supabase-js';
+import type {AuditEvent,AuditRepository} from '@/src/domain/audit';
+export function makeAuditRepository(database:()=>SupabaseClient):AuditRepository {
+  return {write:input=>writeEvent(database,input)};
+}
+async function writeEvent(database:()=>SupabaseClient,input:AuditEvent){
+  const {error}=await database().from("system_audit_events").insert({
     event_type: input.eventType,
     entity_type: input.entityType,
     entity_id: input.entityId ?? null,
@@ -23,6 +13,7 @@ export async function writeSystemAuditEvent(input: AuditEventInput) {
     summary: input.summary,
     metadata: sanitizeMetadata(input.metadata ?? {})
   });
+  if(error)throw error;
 }
 
 function sanitizeMetadata(metadata: Record<string, unknown>) {

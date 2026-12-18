@@ -1,17 +1,60 @@
-import { createSupabaseAdminClient } from "@/lib/supabase";
-import type {
-  AdminFulfilmentSummaryRow,
-  AdminOrderItemSummary,
-  AdminOrderListQuery,
-  AdminOrderListRepository,
-  AdminOrderPageRows,
-  AdminOrderRow,
-  AdminVehicleSummaryRow
-} from "@/lib/application/admin/admin-order-list.types";
-import { hasMissingRequiredAdapter } from "@/lib/application/admin/list-admin-orders";
-import { getOrderNumberFromSnapshot } from "@/lib/order-number";
+import type {SupabaseClient} from '@supabase/supabase-js';
+type RepositoryDependencies={database:()=>SupabaseClient};
 
-type SupabaseOrderFilter = any;
+import type {AdminFulfilmentSummaryRow, AdminOrderItemSummary, AdminOrderListQuery, AdminOrderListRepository, AdminOrderPageRows, AdminOrderRow, AdminVehicleSummaryRow} from '@/lib/domain/admin';
+import { getOrderNumberFromSnapshot } from "@/lib/order-number";
+import {z} from 'zod';
+const orderRowsSchema:z.ZodType<OrderRow[]>=z.array(z.object({
+  id:z.string(),order_number:z.string().nullable().optional(),items_snapshot:z.unknown().optional(),
+  email:z.string().nullable(),customer_name:z.string().nullable(),customer_profile_id:z.string().nullable(),
+  subtotal:z.union([z.string(),z.number()]),currency:z.string(),status:z.string(),created_at:z.string(),
+}));
+const attentionEmailRowsSchema=z.array(z.object({order_id:z.string().nullable(),dedupe_key:z.string().nullable()}));
+const OrderItemRowRowsSchema:z.ZodType<OrderItemRow[]>=z.array(z.object({
+"order_id":z.string(),
+"sku":z.string(),
+"wiper_set_id":z.union([z.null(),z.string()])
+}));
+const VehicleRowRowsSchema:z.ZodType<VehicleRow[]>=z.array(z.object({
+"order_id":z.string(),
+"make_snapshot":z.string(),
+"model_snapshot":z.string(),
+"year":z.number()
+}));
+const FulfilmentRowRowsSchema:z.ZodType<FulfilmentRow[]>=z.array(z.object({
+"order_id":z.string(),
+"connector_status":z.string(),
+"driver_length_in":z.union([z.null(),z.string(),z.number()]),
+"passenger_length_in":z.union([z.null(),z.string(),z.number()]),
+"rear_length_in":z.union([z.null(),z.string(),z.number()]),
+"driver_connector":z.union([z.null(),z.string()]),
+"passenger_connector":z.union([z.null(),z.string()]),
+"rear_connector":z.union([z.null(),z.string()])
+}));
+const EmailRowRowsSchema:z.ZodType<EmailRow[]>=z.array(z.object({
+"order_id":z.union([z.null(),z.string()]),
+"dedupe_key":z.union([z.null(),z.string()]),
+"status":z.string(),
+"updated_at":z.string(),
+"created_at":z.string()
+}));
+const databaseRowSchema:z.ZodType<Array<{ order_id: string }>>=z.array(z.object({
+"order_id":z.string()
+}));
+const databaseRowSchema1:z.ZodType<Array<{ id: string }>>=z.array(z.object({
+"id":z.string()
+}));
+const databaseRowSchema2:z.ZodType<{ code?: unknown; message?: unknown }>=z.object({
+"code":z.unknown().optional(),
+"message":z.unknown().optional()
+});
+
+
+type SupabaseOrderFilter = ReturnType<typeof selectOrderRows>;
+
+function selectOrderRows(supabase: SupabaseClient, select: typeof orderSelect | typeof legacyOrderSelect) {
+  return supabase.from("orders").select(select, { count: "exact" });
+}
 
 type OrderRow = {
   id: string;
@@ -63,13 +106,10 @@ const legacyOrderSelect = "id,items_snapshot,email,customer_name,customer_profil
 const failedEmailStatuses = ["failed", "failed_retryable", "bounced", "complained"];
 const visibleOrderStatuses = ["paid", "refunded"];
 
-export function createAdminOrderRepository(): AdminOrderListRepository {
-  return {
-    listOrders,
-    listAttentionOrderIds,
-    listPageSummaries
-  };
-}
+export function createAdminOrderRepository(deps:RepositoryDependencies):AdminOrderListRepository{return {listOrders:(...args)=>listOrders(deps,...args),
+listAttentionOrderIds:(...args)=>listAttentionOrderIds(deps,...args),
+listPageSummaries:(...args)=>listPageSummaries(deps,...args)};}
+
 
 export function buildOrderSearchOrFilter(search: string) {
   return buildOrderSearchOrFilterWithOptions(search, { includeOrderNumber: true });
@@ -81,7 +121,7 @@ export function buildOrderSearchOrFilterWithOptions(search: string, { includeOrd
   return fields.map((field) => `${field}.ilike.${pattern}`).join(",");
 }
 
-async function listOrders({
+async function listOrders(deps:RepositoryDependencies,{
   query,
   attentionOrderIds
 }: Parameters<AdminOrderListRepository["listOrders"]>[0]): Promise<AdminOrderPageRows> {
@@ -89,8 +129,8 @@ async function listOrders({
     return { rows: [], totalItems: 0 };
   }
 
-  const supabase = getAdminOrThrow();
-  const fulfilmentOrderIds = query.fulfilmentStatus ? await listOrderIdsByFulfilmentStatus(query.fulfilmentStatus) : undefined;
+  const supabase = deps.database();
+  const fulfilmentOrderIds = query.fulfilmentStatus ? await listOrderIdsByFulfilmentStatus(deps,query.fulfilmentStatus) : undefined;
   if (query.fulfilmentStatus && fulfilmentOrderIds?.length === 0) {
     return { rows: [], totalItems: 0 };
   }
@@ -126,13 +166,13 @@ async function listOrders({
   if (error) throw error;
 
   return {
-    rows: ((data ?? []) as OrderRow[]).map(mapOrderRow),
+    rows: orderRowsSchema.parse(data ?? []).map(mapOrderRow),
     totalItems: count ?? 0
   };
 }
 
 function buildOrdersRequest(
-  supabase: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
+  supabase: SupabaseClient,
   {
     select,
     query,
@@ -140,25 +180,25 @@ function buildOrdersRequest(
     fulfilmentOrderIds,
     includeOrderNumber
   }: {
-    select: string;
+    select: typeof orderSelect | typeof legacyOrderSelect;
     query: AdminOrderListQuery;
     attentionOrderIds?: string[];
     fulfilmentOrderIds?: string[];
     includeOrderNumber: boolean;
   }
 ) {
-  let request: SupabaseOrderFilter = supabase.from("orders").select(select, { count: "exact" });
+  let request = selectOrderRows(supabase, select);
   request = applyOrderFilters(request, query, attentionOrderIds, fulfilmentOrderIds, includeOrderNumber);
   request = applyOrderSort(request, query.sort);
   return request;
 }
 
-async function listPageSummaries(orderIds: string[]) {
+async function listPageSummaries(deps:RepositoryDependencies,orderIds: string[]) {
   if (!orderIds.length) {
     return { items: [], vehicles: [], fulfilments: [], emails: [] };
   }
 
-  const supabase = getAdminOrThrow();
+  const supabase = deps.database();
   const emailKeys = orderIds.map((orderId) => `order_confirmation:${orderId}`);
   const [itemsResult, vehiclesResult, fulfilmentsResult, emailsResult] = await Promise.all([
     supabase.from("order_items").select("order_id,sku,wiper_set_id").in("order_id", orderIds),
@@ -176,15 +216,15 @@ async function listPageSummaries(orderIds: string[]) {
   if (emailsResult.error) throw emailsResult.error;
 
   return {
-    items: ((itemsResult.data ?? []) as OrderItemRow[]).map(mapItemRow),
-    vehicles: ((vehiclesResult.data ?? []) as VehicleRow[]).map(mapVehicleRow),
-    fulfilments: ((fulfilmentsResult.data ?? []) as FulfilmentRow[]).map(mapFulfilmentRow),
-    emails: ((emailsResult.data ?? []) as EmailRow[]).map(mapEmailRow).filter((event): event is NonNullable<ReturnType<typeof mapEmailRow>> => Boolean(event))
+    items: (OrderItemRowRowsSchema.parse(itemsResult.data ?? [])).map(mapItemRow),
+    vehicles: (VehicleRowRowsSchema.parse(vehiclesResult.data ?? [])).map(mapVehicleRow),
+    fulfilments: (FulfilmentRowRowsSchema.parse(fulfilmentsResult.data ?? [])).map(mapFulfilmentRow),
+    emails: (EmailRowRowsSchema.parse(emailsResult.data ?? [])).map(mapEmailRow).filter((event): event is NonNullable<ReturnType<typeof mapEmailRow>> => Boolean(event))
   };
 }
 
-async function listAttentionOrderIds({ stalePendingBefore }: { stalePendingBefore: string }) {
-  const supabase = getAdminOrThrow();
+async function listAttentionOrderIds(deps:RepositoryDependencies,{ stalePendingBefore }: { stalePendingBefore: string }) {
+  const supabase = deps.database();
   const [issueResult, fulfilmentsResult, emailResult, staleResult, wiperItemsResult] = await Promise.all([
     supabase.from("order_wiper_fulfillment").select("order_id").eq("connector_status", "issue"),
     supabase
@@ -202,22 +242,19 @@ async function listAttentionOrderIds({ stalePendingBefore }: { stalePendingBefor
   if (wiperItemsResult.error) throw wiperItemsResult.error;
 
   const ids = new Set<string>();
-  for (const row of (issueResult.data ?? []) as Array<{ order_id: string }>) ids.add(row.order_id);
-  for (const row of ((fulfilmentsResult.data ?? []) as FulfilmentRow[]).map(mapFulfilmentRow)) {
-    if (hasMissingRequiredAdapter(row)) ids.add(row.orderId);
-  }
-  for (const row of (emailResult.data ?? []) as EmailRow[]) {
+  for (const row of databaseRowSchema.parse(issueResult.data ?? [])) ids.add(row.order_id);
+  for (const row of attentionEmailRowsSchema.parse(emailResult.data ?? [])) {
     const orderId = row.order_id ?? getOrderIdFromConfirmationDedupeKey(row.dedupe_key);
     if (orderId) ids.add(orderId);
   }
-  for (const row of (staleResult.data ?? []) as Array<{ id: string }>) ids.add(row.id);
+  for (const row of databaseRowSchema1.parse(staleResult.data ?? [])) ids.add(row.id);
 
-  const wiperOrderIds = new Set(((wiperItemsResult.data ?? []) as Array<{ order_id: string }>).map((row) => row.order_id));
+  const wiperOrderIds = new Set((databaseRowSchema.parse(wiperItemsResult.data ?? [])).map((row) => row.order_id));
   if (wiperOrderIds.size) {
-    const fulfilmentOrderIds = new Set(((fulfilmentsResult.data ?? []) as FulfilmentRow[]).map((row) => row.order_id));
+    const fulfilmentOrderIds = new Set((FulfilmentRowRowsSchema.parse(fulfilmentsResult.data ?? [])).map((row) => row.order_id));
     const { data, error } = await supabase.from("orders").select("id").eq("status", "paid").in("id", Array.from(wiperOrderIds));
     if (error) throw error;
-    for (const row of (data ?? []) as Array<{ id: string }>) {
+    for (const row of databaseRowSchema1.parse(data ?? [])) {
       if (!fulfilmentOrderIds.has(row.id)) ids.add(row.id);
     }
   }
@@ -225,11 +262,11 @@ async function listAttentionOrderIds({ stalePendingBefore }: { stalePendingBefor
   return ids;
 }
 
-async function listOrderIdsByFulfilmentStatus(status: string) {
-  const supabase = getAdminOrThrow();
+async function listOrderIdsByFulfilmentStatus(deps:RepositoryDependencies,status: string) {
+  const supabase = deps.database();
   const { data, error } = await supabase.from("order_wiper_fulfillment").select("order_id").eq("connector_status", status);
   if (error) throw error;
-  return Array.from(new Set(((data ?? []) as Array<{ order_id: string }>).map((row) => row.order_id)));
+  return Array.from(new Set((databaseRowSchema.parse(data ?? [])).map((row) => row.order_id)));
 }
 
 function applyOrderFilters(request: SupabaseOrderFilter, query: AdminOrderListQuery, attentionOrderIds?: string[], fulfilmentOrderIds?: string[], includeOrderNumber = true) {
@@ -267,7 +304,7 @@ function mapOrderRow(row: OrderRow): AdminOrderRow {
 
 function isMissingOrderNumberColumnError(error: unknown) {
   if (!error || typeof error !== "object") return false;
-  const candidate = error as { code?: unknown; message?: unknown };
+  const candidate = databaseRowSchema2.parse(error);
   return candidate.code === "42703" && typeof candidate.message === "string" && candidate.message.includes("order_number");
 }
 
@@ -307,10 +344,4 @@ function toNullableNumber(value: string | number | null) {
   if (value === null) return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
-}
-
-function getAdminOrThrow() {
-  const supabase = createSupabaseAdminClient();
-  if (!supabase) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for admin orders.");
-  return supabase;
 }

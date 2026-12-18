@@ -35,7 +35,6 @@ const [makes, models, variants, applications, years, wiperFitments, configuratio
 
 const activeApplications = applications.filter((row) => row.status === "active");
 const activeApplicationIds = new Set(activeApplications.map((row) => row.application_id));
-const applicationById = new Map(activeApplications.map((row) => [row.application_id, row]));
 const modelById = new Map(models.filter((row) => row.status === "active").map((row) => [row.model_id, row]));
 const makeById = new Map(makes.filter((row) => row.status === "active").map((row) => [row.make_id, row]));
 const variantById = new Map(variants.map((row) => [row.variant_id, row]));

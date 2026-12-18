@@ -1,5 +1,5 @@
-import type { AdminOrderDetailPricing } from "@/lib/application/admin/admin-order-detail.types";
-import { formatMoney } from "@/lib/catalog";
+import type {AdminOrderDetailPricing} from '@/src/interface/admin';
+import {formatMoney} from '@/src/interface/format';
 
 export function AdminOrderPricingCard({ pricing }: { pricing: AdminOrderDetailPricing }) {
   return (
@@ -18,7 +18,7 @@ export function AdminOrderPricingCard({ pricing }: { pricing: AdminOrderDetailPr
         <MoneyRow label="Coupon discount" value={-pricing.couponDiscount} />
         <MoneyRow label="Other discounts" value={-pricing.otherDiscount} />
         <MoneyRow label="Shipping" value={pricing.shipping} />
-        <MoneyRow label="GST inc." value={pricing.gstIncluded} />
+        {pricing.gstIncluded !== null && pricing.gstIncluded > 0 ? <MoneyRow label="GST inc." value={pricing.gstIncluded} /> : null}
         <div className="mt-2 flex items-center justify-between border-t border-black/10 pt-3 text-base">
           <dt className="font-black">Grand total</dt>
           <dd className="font-black">{formatMoney(pricing.grandTotal)}</dd>

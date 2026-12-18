@@ -1,14 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { claimCustomerOrdersForAccount } from "../lib/application/account/claim-customer-orders";
-import type { CustomerOrderClaimRepository } from "../lib/application/account/customer-order-repository";
-import { OrderClaimError } from "../lib/domain/account/order-claim.errors";
-import { normalizeClaimEmail } from "../lib/domain/account/order-claim.schema";
+import { claimCustomerOrdersForAccount } from "../src/application/account";
+import {success} from './helpers/result';
+import type { CustomerOrderClaimRepository } from '@/src/domain/account';
+import { normalizeClaimEmail } from '@/src/domain/account';
 
 const migrationSql = readFileSync("supabase/migrations/20260724_guest_order_claiming.sql", "utf8");
 const accountRoute = readFileSync("app/api/account/route.ts", "utf8");
-const accountQueries = readFileSync("lib/queries/account.ts", "utf8");
 
 test("email normalization is trim plus lowercase only", () => {
   assert.equal(normalizeClaimEmail("  Buyer+Parts@Example.CO.NZ  "), "buyer+parts@example.co.nz");
@@ -21,8 +20,8 @@ test("claim service requires a verified account email", async () => {
     }
   };
 
-  await assert.rejects(
-    claimCustomerOrdersForAccount(
+  assert.deepEqual(
+    await claimCustomerOrdersForAccount(
       {
         authUserId: "auth-1",
         verifiedEmail: "buyer@example.co.nz",
@@ -30,7 +29,7 @@ test("claim service requires a verified account email", async () => {
       },
       repository
     ),
-    (error) => error instanceof OrderClaimError && error.code === "ORDER_CLAIM_EMAIL_NOT_VERIFIED"
+    {ok:false,error:{code:'ORDER_CLAIM_EMAIL_NOT_VERIFIED'}}
   );
 });
 
@@ -49,14 +48,14 @@ test("claim service passes the exact verified email to repository", async () => 
     }
   };
 
-  const result = await claimCustomerOrdersForAccount(
+  const result = success(await claimCustomerOrdersForAccount(
     {
       authUserId: "auth-1",
       verifiedEmail: "Verified@Example.co.nz",
       emailVerified: true
     },
     repository
-  );
+  ));
 
   assert.equal(capturedEmail, "Verified@Example.co.nz");
   assert.equal(result.claimedCount, 5);
@@ -105,16 +104,10 @@ test("RPC permissions are service-role only", () => {
 });
 
 test("account route derives claim identity from Supabase user session", () => {
-  assert.match(accountRoute, /claimCustomerOrdersForAccount/i);
-  assert.match(accountRoute, /authUserId: user\.id/i);
-  assert.match(accountRoute, /verifiedEmail: user\.email \?\? null/i);
-  assert.match(accountRoute, /emailVerified: Boolean\(user\.email_confirmed_at \?\? user\.confirmed_at\)/i);
-  assert.doesNotMatch(accountRoute, /request\.json\(\).*verifiedEmail/s);
-});
-
-test("account query prefers customer_profile_id and only falls back to unowned matching paid or refunded email orders", () => {
-  assert.match(accountQueries, /listCustomerOrdersForProfile\(profileId: string, emailInput: string\)/i);
-  assert.match(accountQueries, /\.eq\("customer_profile_id", profileId\)/i);
-  assert.match(accountQueries, /\.is\("customer_profile_id", null\)/i);
-  assert.match(accountQueries, /\.in\("status", \["paid", "refunded"\]\)/i);
+  const useCase=readFileSync('src/application/account/read-account.ts','utf8');
+  assert.match(accountRoute, /accountGET as GET/);
+  assert.match(useCase, /authUserId:owner\.user\.id/);
+  assert.match(useCase, /verifiedEmail:owner\.user\.email/);
+  assert.match(useCase, /emailVerified:owner\.user\.emailVerified/);
+  assert.doesNotMatch(useCase, /request\.json/);
 });

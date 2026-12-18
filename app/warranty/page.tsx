@@ -1,14 +1,16 @@
+import { publicPageMetadata } from "@/src/interface/seo";
 import type { Metadata } from "next";
 import { HelpCta, InfoPage, InfoSection } from "@/components/info-page";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   title: "Warranty Policy",
-  description: "NexAutoParts warranty policy covering manufacturing defects, claim requirements, exclusions, and New Zealand consumer rights."
-};
+  description: "NexAutoParts warranty policy covering manufacturing defects, claim requirements, exclusions, and New Zealand consumer rights.",
+  path: "/warranty",
+});
 
 export default function WarrantyPage() {
   return (
-    <InfoPage eyebrow="Warranty Policy" title="Product warranty and claims" intro="NexAutoParts stands behind the quality of the products we supply. Many products are covered by a manufacturer's warranty against defects in materials or workmanship under normal use.">
+    <InfoPage title="Warranty Policy" intro="NexAutoParts stands behind the quality of the products we supply. Many products are covered by a manufacturer's warranty against defects in materials or workmanship under normal use.">
       <InfoSection title="What Is Covered">
         <p>Warranty generally covers manufacturing defects, material defects, product failures occurring under normal use, and faults caused during production.</p>
       </InfoSection>

@@ -1,14 +1,16 @@
+import {success} from './helpers/result';
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { parseCustomerVehicleInput, parseCustomerVehiclePatch, type CustomerVehicleInput, type CustomerVehiclePatch } from "../lib/domain/account/customer-vehicle.schema";
-import type { CustomerVehicleRepository } from "../lib/application/account/customer-vehicle-repository";
-import { deleteCustomerVehicleForAccount } from "../lib/application/account/delete-customer-vehicle";
-import { saveCustomerVehicleForAccount } from "../lib/application/account/save-customer-vehicle";
-import { setDefaultCustomerVehicleForAccount } from "../lib/application/account/set-default-customer-vehicle";
-import { updateCustomerVehicleForAccount } from "../lib/application/account/update-customer-vehicle";
-import type { CustomerVehicle, CustomerVehicleMutationContext } from "../lib/domain/account/customer-vehicle.types";
+import { parseCustomerVehicleInput, parseCustomerVehiclePatch } from '@/src/interface/account-validation';
+import { type CustomerVehicleInput, type CustomerVehiclePatch } from '@/src/domain/account';
+import type { CustomerVehicleRepository } from '@/src/domain/account';
+import { deleteCustomerVehicleForAccount } from "../src/application/account";
+import { saveCustomerVehicleForAccount } from "../src/application/account";
+import { setDefaultCustomerVehicleForAccount } from "../src/application/account";
+import { updateCustomerVehicleForAccount } from "../src/application/account";
+import type { CustomerVehicle, CustomerVehicleMutationContext } from '@/src/domain/account';
 
 const context: CustomerVehicleMutationContext = {
   authUserId: "auth-user-1",
@@ -64,14 +66,14 @@ test("vehicle label patch rejects canonical vehicle fields", () => {
 
 test("first saved vehicle becomes default", async () => {
   const repo = new InMemoryVehicleRepository();
-  const vehicle = await saveCustomerVehicleForAccount(context, vehicleInput("11111111-1111-4111-8111-111111111111", 2018), repo);
+  const vehicle = success(await saveCustomerVehicleForAccount(context, parseCustomerVehicleInput(vehicleInput("11111111-1111-4111-8111-111111111111", 2018)), repo));
   assert.equal(vehicle.isDefault, true);
 });
 
 test("second saved vehicle does not replace default unless requested", async () => {
   const repo = new InMemoryVehicleRepository();
-  const first = await saveCustomerVehicleForAccount(context, vehicleInput("11111111-1111-4111-8111-111111111111", 2018), repo);
-  const second = await saveCustomerVehicleForAccount(context, vehicleInput("22222222-2222-4222-8222-222222222222", 2020), repo);
+  const first = success(await saveCustomerVehicleForAccount(context, parseCustomerVehicleInput(vehicleInput("11111111-1111-4111-8111-111111111111", 2018)), repo));
+  const second = success(await saveCustomerVehicleForAccount(context, parseCustomerVehicleInput(vehicleInput("22222222-2222-4222-8222-222222222222", 2020)), repo));
   assert.equal(first.isDefault, true);
   assert.equal(second.isDefault, false);
   assert.equal(repo.vehicles.filter((vehicle) => vehicle.isDefault).length, 1);
@@ -79,8 +81,8 @@ test("second saved vehicle does not replace default unless requested", async () 
 
 test("saving the existing default vehicle preserves default status", async () => {
   const repo = new InMemoryVehicleRepository();
-  const first = await saveCustomerVehicleForAccount(context, vehicleInput("11111111-1111-4111-8111-111111111111", 2018), repo);
-  const savedAgain = await saveCustomerVehicleForAccount(context, vehicleInput("11111111-1111-4111-8111-111111111111", 2018), repo);
+  const first = success(await saveCustomerVehicleForAccount(context, parseCustomerVehicleInput(vehicleInput("11111111-1111-4111-8111-111111111111", 2018)), repo));
+  const savedAgain = success(await saveCustomerVehicleForAccount(context, parseCustomerVehicleInput(vehicleInput("11111111-1111-4111-8111-111111111111", 2018)), repo));
   assert.equal(savedAgain.id, first.id);
   assert.equal(savedAgain.isDefault, true);
   assert.equal(repo.vehicles.filter((vehicle) => vehicle.isDefault).length, 1);
@@ -88,19 +90,19 @@ test("saving the existing default vehicle preserves default status", async () =>
 
 test("setting default vehicle is atomic at application boundary", async () => {
   const repo = new InMemoryVehicleRepository();
-  await saveCustomerVehicleForAccount(context, vehicleInput("11111111-1111-4111-8111-111111111111", 2018), repo);
-  const second = await saveCustomerVehicleForAccount(context, vehicleInput("22222222-2222-4222-8222-222222222222", 2020), repo);
-  await setDefaultCustomerVehicleForAccount(context, second.id, repo);
+  success(await saveCustomerVehicleForAccount(context, parseCustomerVehicleInput(vehicleInput("11111111-1111-4111-8111-111111111111", 2018)), repo));
+  const second = success(await saveCustomerVehicleForAccount(context, parseCustomerVehicleInput(vehicleInput("22222222-2222-4222-8222-222222222222", 2020)), repo));
+  success(await setDefaultCustomerVehicleForAccount(context, second.id, repo));
   assert.equal(repo.vehicles.find((vehicle) => vehicle.id === second.id)?.isDefault, true);
   assert.equal(repo.vehicles.filter((vehicle) => vehicle.isDefault).length, 1);
 });
 
 test("deleting default vehicle deterministically selects replacement", async () => {
   const repo = new InMemoryVehicleRepository();
-  const first = await saveCustomerVehicleForAccount(context, vehicleInput("11111111-1111-4111-8111-111111111111", 2018), repo);
-  const second = await saveCustomerVehicleForAccount(context, vehicleInput("22222222-2222-4222-8222-222222222222", 2020), repo);
-  await setDefaultCustomerVehicleForAccount(context, second.id, repo);
-  const result = await deleteCustomerVehicleForAccount(context, second.id, repo);
+  const first = success(await saveCustomerVehicleForAccount(context, parseCustomerVehicleInput(vehicleInput("11111111-1111-4111-8111-111111111111", 2018)), repo));
+  const second = success(await saveCustomerVehicleForAccount(context, parseCustomerVehicleInput(vehicleInput("22222222-2222-4222-8222-222222222222", 2020)), repo));
+  success(await setDefaultCustomerVehicleForAccount(context, second.id, repo));
+  const result = success(await deleteCustomerVehicleForAccount(context, second.id, repo));
   assert.equal(result.deletedVehicleId, second.id);
   assert.equal(result.replacementDefaultVehicleId, first.id);
   assert.equal(repo.vehicles.length, 1);
@@ -109,8 +111,8 @@ test("deleting default vehicle deterministically selects replacement", async () 
 
 test("vehicle label can be updated without changing canonical vehicle identity", async () => {
   const repo = new InMemoryVehicleRepository();
-  const vehicle = await saveCustomerVehicleForAccount(context, vehicleInput("11111111-1111-4111-8111-111111111111", 2018), repo);
-  const updated = await updateCustomerVehicleForAccount(context, vehicle.id, { label: "Family car" }, repo);
+  const vehicle = success(await saveCustomerVehicleForAccount(context, parseCustomerVehicleInput(vehicleInput("11111111-1111-4111-8111-111111111111", 2018)), repo));
+  const updated = success(await updateCustomerVehicleForAccount(context, vehicle.id, parseCustomerVehiclePatch({ label: "Family car" }), repo));
   assert.equal(updated.label, "Family car");
   assert.equal(updated.applicationId, vehicle.applicationId);
   assert.equal(updated.year, 2018);

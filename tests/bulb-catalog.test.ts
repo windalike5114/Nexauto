@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import source from "../data/bulbs/catalog.json";
-import { bulbCartItem, bulbProduct, mapBulbDetail, resolveTrustedBulbCartItem, type BulbProductRow } from "../lib/bulbs";
-import { productHref, productImage } from "../lib/product-content";
+import { bulbCartItem, bulbProduct, mapBulbDetail, resolveTrustedBulbCartItem, type BulbProductRow } from "../src/domain/bulbs";
+import { productHref, productImage } from "../src/interface/product-content";
+import { mockRegularTradingDate } from './helpers/regular-trading-date';
+
+mockRegularTradingDate();
 
 function fixture(sku = "NBL5004"): BulbProductRow {
   const row = source.find((entry) => entry.sku === sku)!;
@@ -15,7 +18,7 @@ function fixture(sku = "NBL5004"): BulbProductRow {
     detail_sections: row.features.map((body, index) => ({ title: `Feature ${index + 1}`, body })),
     product_attributes: { attributes: Object.fromEntries(row.specifications.map((spec) => [spec.label, [spec.value]])) },
     product_variants: [{ id: "4d06484f-3806-40a6-9d05-d3289a0baf3c", product_id: "7451cac1-6c74-4c22-a5b6-16c688256012",
-      sku, price: row.priceNzd, stock: 0, active: true,
+      sku, price: row.priceNzd, stock: 2, active: true,
       attributes: { inventory_mode: "untracked", supplier_ref: row.supplierRef, ...(row.packLabel ? { pack: row.packLabel } : {}) } }]
   };
 }
@@ -30,7 +33,7 @@ test("database records preserve every supplied title, subtitle, feature and imag
     assert.equal(detail.title, sourceRow.title);
     assert.equal(detail.subtitle, sourceRow.subtitle);
     assert.deepEqual(detail.features, sourceRow.features);
-    assert.equal(detail.inventoryQuantity, null);
+    assert.equal(detail.inventoryQuantity, 2);
     for (const image of detail.images) assert.ok(fs.existsSync(`public${image}`), image);
     imageCount += detail.images.length;
   }
@@ -78,7 +81,10 @@ test("checkout replaces tampered prices and attributes with trusted database val
 test("checkout enforces tracked inventory, product ownership and quantity bounds", () => {
   const row = fixture(), item = bulbCartItem(mapBulbDetail(row)!, 1);
   const variant = { ...row.product_variants[0], product_name: row.name, category_slug: "bulb" };
-  assert.ok(resolveTrustedBulbCartItem(item, variant)); // Explicitly untracked, no fabricated stock.
+  assert.ok(resolveTrustedBulbCartItem(item, variant));
+  const empty = { ...variant, stock: 0 };
+  assert.equal(resolveTrustedBulbCartItem(item, empty), null);
+  assert.equal(mapBulbDetail({ ...row, product_variants: [empty] })?.inventoryQuantity, 0);
   const tracked = { ...variant, stock: 2, attributes: { ...variant.attributes, inventory_mode: "tracked" } };
   assert.equal(resolveTrustedBulbCartItem({ ...item, qty: 3, attributes: { inventory_mode: "untracked" } }, tracked), null);
   assert.ok(resolveTrustedBulbCartItem({ ...item, qty: 2 }, tracked));

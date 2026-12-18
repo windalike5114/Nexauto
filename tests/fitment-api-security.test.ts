@@ -1,19 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import {
-  hasOnlySearchParams,
-  parseFitmentId,
-  parseVehicleYear
-} from "../lib/application/fitment/public-api";
-import { FixedWindowRateLimiter } from "../lib/application/fitment/request-rate-limit";
+import {hasOnlySearchParams, parseFitmentId, parseVehicleYear} from '@/src/interface/fitment';
+import {FixedWindowRateLimiter} from '@/src/infrastructure/quota';
 import {fixtureGuard} from './helpers/quota-fixture';
 const guardFitmentApiRequest=fixtureGuard();
 import {
   formatWiperFitmentVariantLabel,
   toPublicWiperFitmentResult,
   type WiperFitmentResult
-} from "../lib/queries/wiper-fitment";
+} from "../src/interface/wiper-fitment";
 
 const UUID = "11111111-2222-4333-8444-555555555555";
 
@@ -99,10 +95,11 @@ test("all public fitment routes use the shared guard and hide database error mes
 });
 
 test("public wiper lookup reads only the canonical vehicle catalogue", () => {
-  const querySource = readFileSync("lib/queries/wiper-fitment.ts", "utf8");
+  const querySource = readFileSync("src/interface/wiper-fitment/queries.ts", "utf8");
   const resultsRoute = readFileSync("app/api/fitment/wipers/results/route.ts", "utf8");
 
-  assert.match(querySource, /findCatalogWiperFitments/);
+  assert.match(querySource, /deps\.wipers\.wipers/);
+  assert.match(querySource, /deps\.vehicles\.applications/);
   assert.doesNotMatch(querySource, /\.from\("vehicle_wiper_fitments"\)/);
   assert.doesNotMatch(querySource, /\.from\("vehicle_applications"\)/);
   assert.doesNotMatch(querySource, /\.from\("wiper_length_fitments"\)/);

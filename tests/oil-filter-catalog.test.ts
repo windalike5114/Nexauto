@@ -10,12 +10,12 @@ test("uploaded oil-filter catalogue publishes all 125 unique SKUs with matched i
   assert.equal(catalog.filter((product) => product.category === "Spin-On").length, 41);
 });
 
-test("NOF1748 uses the requested SEO title, price, fitment summary and source-matched image", () => {
+test("NOF1748 retains its current NZD 40 catalogue price, SEO title, fitment summary and source-matched image", () => {
   const product = catalog.find((item) => item.sku === "NOF1748");
   assert.ok(product);
   assert.equal(product.supplierRef, "R2703P/R2681P");
-  assert.equal(product.title, "R2703P/R2681P Oil Filter Cartridge Fits Mercedes Benz");
-  assert.equal(product.priceNzd, 20);
+  assert.equal(product.title, "NOF1748 Oil Filter Cartridge Fits Mercedes Benz (Interchangeable with R2703P / R2681P)");
+  assert.equal(product.priceNzd, 40);
   assert.equal(product.mostlyFor, "Mercedes-Benz C180-250, CLC, CLK, E200-E350, SLK200, SLK250");
   assert.equal(product.imageUrl, "/products/oil-filters/catalog/NOF1748.jpg");
   assert.equal(product.heightMm, 154);

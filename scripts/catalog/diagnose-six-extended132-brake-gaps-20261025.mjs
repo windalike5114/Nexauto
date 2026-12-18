@@ -75,7 +75,6 @@ const brakeVariantIds = new Set(productVariants.filter((row) => productCategoryB
 const productCovered = new Set(productFitments.filter((row) => row.fitment_status === "published"
   && brakeVariantIds.has(row.product_variant_id)).map((row) => row.application_id));
 const brakeReferenceIds = new Set(references.filter((row) => row.product_type === "brake_pad").map((row) => row.id));
-const referenceValueById = new Map(references.map((row) => [row.id, row.normalized_value]));
 const deterministicReferenceCovered = new Set(referenceFitments.filter((row) => row.fitment_status === "published"
   && brakeReferenceIds.has(row.part_reference_id) && !isConditional(row.metadata)).map((row) => row.application_id));
 const strictCovered = new Set([...productCovered, ...deterministicReferenceCovered]);

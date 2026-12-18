@@ -8,9 +8,8 @@ export type AdminAccessContext = {
 
 export type AdminAccessFailureReason = "signed_out" | "forbidden" | "not_configured" | "infrastructure";
 
-export type AdminAccessResult =
-  | { ok: true; context: AdminAccessContext }
-  | { ok: false; reason: AdminAccessFailureReason; email?: string };
+export type AdminAccessResult = import('@/src/domain/result').Result<AdminAccessContext,{reason:AdminAccessFailureReason}>;
+export interface AdminAccessRepository {currentUser():Promise<AdminSessionUser|null>;allowlist():string|undefined}
 
 export type AdminSessionUser = {
   id?: string | null;

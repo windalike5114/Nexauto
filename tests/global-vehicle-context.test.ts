@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { globalVehicleContext, isCompleteVehicleContext, parseVehicleContext, sameVehicleContext, saveVehicleContext, clearVehicleContext, vehicleContextStorageKey, withoutVehicleParams, type VehicleContext } from '../lib/vehicle-context';
-import { contactMessageWithVehicle } from '../lib/contact-vehicle';
+import { globalVehicleContext, isCompleteVehicleContext, sameVehicleContext, vehicleContextDetails, vehicleContextLabel, type VehicleContext } from '@/src/domain/vehicle';
+import { parseVehicleContext, saveVehicleContext, clearVehicleContext, vehicleContextStorageKey, readVehicleContextFromBrowser, withoutVehicleParams } from '@/src/interface/vehicle-context';
+import { contactMessageWithVehicle } from '../src/domain/contact';
 
 const civic:VehicleContext={makeId:'make',modelId:'civic',year:'2015',make:'HONDA',model:'CIVIC',applicationId:'civic-exact',applicationIds:['civic-exact'],chassis:'FK2',engine:'1.8L Petrol 4-cyl — R18Z4',variantName:'Hatchback FWD'};
 const corolla:VehicleContext={...civic,modelId:'corolla',make:'TOYOTA',model:'COROLLA',year:'2017',applicationId:'corolla-exact',applicationIds:['corolla-exact'],chassis:'NZE161',engine:'1.5L Petrol 4-cyl — 1NZ-FE',variantName:'Wagon FWD'};
 
-test('only a concrete configuration can become the global vehicle',()=>{
+test('exact vehicle contexts retain their identity and unfinished selections remain invalid',()=>{
  assert.equal(isCompleteVehicleContext(civic),true);
  assert.equal(isCompleteVehicleContext({...civic,applicationId:undefined,applicationIds:undefined}),false);
  assert.equal(isCompleteVehicleContext({...civic,applicationIds:['a','b']}),false);
@@ -24,11 +25,15 @@ test('replacement and clear use one slot; unfinished drafts never overwrite the 
  try{
   assert.equal(saveVehicleContext(civic),true);
   const cookie=fakeDocument.cookie;
+  assert.match(cookie,/Max-Age=31536000/);
+  assert.match(cookie,/Path=\//);
+  assert.match(cookie,/SameSite=Lax/);
+  assert.equal(readVehicleContextFromBrowser()?.applicationId,civic.applicationId);
   assert.equal(saveVehicleContext({...corolla,applicationId:undefined}),false);
   assert.equal(parseVehicleContext(values.get(vehicleContextStorageKey)!)?.model,'CIVIC');assert.equal(fakeDocument.cookie,cookie);
   assert.equal(saveVehicleContext(corolla),true);assert.equal(values.size,1);
   assert.equal(parseVehicleContext(values.get(vehicleContextStorageKey)!)?.applicationId,'corolla-exact');
-  clearVehicleContext();assert.equal(values.size,0);assert.match(fakeDocument.cookie,/Max-Age=0/);
+  clearVehicleContext();assert.equal(readVehicleContextFromBrowser(),null);assert.equal(values.size,0);assert.match(fakeDocument.cookie,/Max-Age=0/);
  }finally{
   if(oldWindow)Object.defineProperty(globalThis,'window',oldWindow);else Reflect.deleteProperty(globalThis,'window');
   if(oldDocument)Object.defineProperty(globalThis,'document',oldDocument);else Reflect.deleteProperty(globalThis,'document');
@@ -47,4 +52,12 @@ test('enquiries use the current vehicle instead of a stale URL or client label',
  assert.match(message,/2017 TOYOTA COROLLA/);assert.match(message,/NZE161/);assert.match(message,/1NZ-FE/);assert.doesNotMatch(message,/CIVIC/);
  assert.equal(contactMessageWithVehicle('Help',null,'My manual vehicle'),'Vehicle: My manual vehicle\n\nHelp');
  assert.equal(contactMessageWithVehicle('Help',null),'Help');
+});
+
+test('shared vehicle summary preserves chassis, engine and variant without repeated or empty details',()=>{
+ assert.equal(vehicleContextLabel(civic),'2015 HONDA CIVIC');
+ assert.equal(vehicleContextDetails(civic),'FK2 · 1.8L Petrol 4-cyl — R18Z4 · Hatchback FWD');
+ assert.equal(vehicleContextDetails({...civic,chassis:undefined,engine:undefined,variantName:undefined}),'');
+ assert.equal(vehicleContextDetails({...civic,chassis:'Hatchback FWD',engine:undefined}),'Hatchback FWD');
+ assert.equal(vehicleContextDetails({...civic,variantName:undefined,versionLabel:'Hatchback'}),'FK2 · 1.8L Petrol 4-cyl — R18Z4 · Hatchback');
 });

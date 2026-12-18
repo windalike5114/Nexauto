@@ -1,4 +1,6 @@
-import type { AdminOrderDetailSectionError, AdminOrderDetailWebhookEvent } from "@/lib/application/admin/admin-order-detail.types";
+import type {AdminOrderDetailSectionError} from '@/lib/domain/admin';
+import type {AdminOrderDetailWebhookEvent} from '@/src/interface/admin';
+import {formatNewZealandDateTime} from '@/src/interface/format';
 import { AdminOrderSectionError } from "./admin-order-section-error";
 
 export function AdminOrderWebhookCard({
@@ -29,9 +31,9 @@ export function AdminOrderWebhookCard({
             </div>
             <dl className="mt-3 grid gap-2 text-xs font-bold text-steel">
               <Meta label="Attempts" value={String(event.attemptCount)} />
-              <Meta label="First received" value={formatDate(event.firstReceivedAt)} />
-              <Meta label="Last attempted" value={event.lastAttemptedAt ? formatDate(event.lastAttemptedAt) : "Not attempted"} />
-              <Meta label="Processed" value={event.processedAt ? formatDate(event.processedAt) : "Not processed"} />
+              <Meta label="First received" value={formatNewZealandDateTime(event.firstReceivedAt)} />
+              <Meta label="Last attempted" value={event.lastAttemptedAt ? formatNewZealandDateTime(event.lastAttemptedAt) : "Not attempted"} />
+              <Meta label="Processed" value={event.processedAt ? formatNewZealandDateTime(event.processedAt) : "Not processed"} />
               <Meta label="Error" value={event.errorSummary ?? "None"} />
             </dl>
             {canRetry(event.status) ? (
@@ -70,6 +72,3 @@ function tone(classification: AdminOrderDetailWebhookEvent["classification"]) {
   return "bg-white text-steel ring-black/10";
 }
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleString("en-NZ");
-}

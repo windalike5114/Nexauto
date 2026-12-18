@@ -1,16 +1,21 @@
 import test from 'node:test';
+import { mockRegularTradingDate } from './helpers/regular-trading-date';
 import assert from 'node:assert/strict';
-import {buildCataloguePage} from '../lib/application/storefront/catalogue-page';
-import {parseCatalogueRequest} from '../lib/storefront-page';
-import {createCataloguePageHandler} from '../lib/application/storefront/catalogue-api';
-import {createLegacyVehicleHandler} from '../lib/application/fitment/legacy-vehicle-api';
+import {buildCataloguePage,parseCatalogueRequest,createCataloguePageHandler} from '../src/interface/catalogue';
+import {createLegacyVehicleHandler as legacyHandler} from '../src/interface/vehicle';
+import {makeVehicleCatalogLookup} from '../src/application/vehicle';
+import type {VehicleRepository} from '../src/domain/vehicle';
+import type {FitmentRequestGuard} from '../src/interface/fitment';
 import {fixtureGuard,allowedQuota} from './helpers/quota-fixture';
 import type {CatalogueEntry} from '../lib/storefront-catalog';
+const createLegacyVehicleHandler=(kind:'makes'|'models'|'years',deps:Pick<VehicleRepository,'makes'|'models'|'years'>&{guard?:FitmentRequestGuard})=>legacyHandler(kind,{catalog:makeVehicleCatalogLookup(deps)},deps.guard??fixtureGuard());
 
 const entries:CatalogueEntry[]=Array.from({length:73},(_,i)=>({id:'internal-'+i,productId:'private-product',variantId:'private-variant',matchedApplicationIds:['private-application'],
  sku:'SKU'+String(i).padStart(3,'0'),name:i===72?'Special H11':'Product '+i,category:i%2?'bulbs':'brakes',price:i+1,image:'/item.png',href:'/item/'+i,purchasable:true,
  status:i>=70?'fits':'not-listed',attributes:i%2?{'Bulb model':[i%4?'H11':'H4']}:{position:[i%4?'Rear':'Front']}}));
 const request=(body:unknown,url='https://shop.test/api/catalogue/page')=>new Request(url,{method:'POST',headers:{'Content-Type':'application/json','sec-fetch-site':'same-origin'},body:JSON.stringify(body)});
+
+mockRegularTradingDate();
 
 test('server pagination limits every page to 24, covers the entire set without overlap and strips internal identities',()=>{
  const pages=[1,2,3,4].map(page=>buildCataloguePage(entries,parseCatalogueRequest({page}),null));
@@ -44,7 +49,7 @@ test('catalogue requests retain private headers, consume quota before cached dat
  let consume=0,reads=0;
  const guard=fixtureGuard({consume:async()=>({...allowedQuota,allowed:++consume<3,reason:consume<3?null:'request_rate',remaining:Math.max(0,2-consume)})});
  const page=buildCataloguePage(entries,parseCatalogueRequest({}),null);
- const handler=createCataloguePageHandler({guard,vehicle:async()=>null,read:async()=>{reads++;return page;}});
+ const handler=createCataloguePageHandler({guard,vehicle:async()=>null,read:async()=>{reads++;return {ok:true,value:page};}});
  for(let i=0;i<2;i++){
   const response=await handler(request({}));assert.equal(response.status,200);assert.equal((await response.json()).items.length,24);
   assert.match(response.headers.get('cache-control')??'',/private, no-store/);
@@ -54,7 +59,7 @@ test('catalogue requests retain private headers, consume quota before cached dat
 test('catalogue validates body bounds and authoritative vehicle identity without returning stale fitment',async()=>{
  let reads=0;
  const vehicle={makeId:'mk_1234567890abcdef1234',modelId:'md_1234567890abcdef1234',year:'2015',make:'Honda',model:'Civic',applicationId:'ap_1234567890abcdef1234'};
- const handler=createCataloguePageHandler({guard:fixtureGuard(),vehicle:async()=>vehicle,read:async()=>{reads++;return buildCataloguePage(entries,parseCatalogueRequest({}),vehicle);}});
+ const handler=createCataloguePageHandler({guard:fixtureGuard(),vehicle:async()=>vehicle,read:async()=>{reads++;return {ok:true,value:buildCataloguePage(entries,parseCatalogueRequest({}),vehicle)};}});
  assert.equal((await handler(request({pageSize:1000}))).status,400);
  assert.equal((await handler(request({query:'x'.repeat(5000)}))).status,413);
  assert.equal((await handler(request({}))).status,409);assert.equal(reads,0);
@@ -70,7 +75,7 @@ test('legacy vehicle endpoints reject old export paths, strip model years and us
  models:async()=>{lookups++;return [{id:'model',name:'Corolla',aliases:['Corolla'],modelIds:['model'],years:[2017],private:'hidden'}];},years:async()=>[2017]};
  const models=createLegacyVehicleHandler('models',deps),make='mk_1234567890abcdef1234';
  const response=await models(new Request('https://shop.test/api/vehicles/models?makeId='+make));
- assert.equal(response.status,200);assert.deepEqual(await response.json(),{models:[{id:'model',name:'Corolla',aliases:['Corolla'],modelIds:['model']}]});
+ assert.equal(response.status,200);assert.deepEqual(await response.json(),{ok:true,data:{models:[{id:'model',name:'Corolla',aliases:['Corolla'],modelIds:['model']}]}});
  assert.match(response.headers.get('cache-control')??'',/private, no-store/);
  for(const query of ['?all=true','?makeId='+make+'&makeId='+make,'?makeId='+make+'&catalog=full'])assert.equal((await models(new Request('https://shop.test/api/vehicles/models'+query))).status,400);
  assert.equal(lookups,1);assert.equal(guards,4);

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import {requestNewsletterSignup} from "@/src/interface/contact";
 
 export function HomeNewsletterSignup() {
   const [email, setEmail] = useState("");
@@ -26,20 +27,8 @@ export function HomeNewsletterSignup() {
     setMessage(null);
 
     try {
-      const response = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "Newsletter subscriber",
-          email: nextEmail,
-          partOrSku: "Newsletter",
-          message: "Please subscribe this customer to NexAutoParts newsletter updates.",
-          sourcePage: "Homepage newsletter",
-          sourceUrl
-        })
-      });
-
-      if (!response.ok) throw new Error("Newsletter signup failed.");
+      const result=await requestNewsletterSignup(nextEmail,sourceUrl);
+      if(!result.ok)throw new Error(result.error.message);
 
       setEmail("");
       setMessage({ type: "success", text: "Thanks. You're on the list." });
@@ -51,7 +40,20 @@ export function HomeNewsletterSignup() {
   }
 
   return (
-    <form onSubmit={submit}>
+    <NewsletterForm submit={submit} email={email} setEmail={setEmail} submitting={submitting} message={message}/>
+  );
+}
+
+
+type NewsletterFormProps={
+  submit:(event: React.FormEvent<HTMLFormElement>) => Promise<void>;
+  email:string;
+  setEmail:React.Dispatch<React.SetStateAction<string>>;
+  submitting:boolean;
+  message:{ type: "success" | "error"; text: string; } | null;
+};
+function NewsletterForm({submit,email,setEmail,submitting,message}:NewsletterFormProps){
+  return (<form onSubmit={submit}>
       <label htmlFor="home-newsletter-email" className="text-xs font-black uppercase tracking-[0.14em] text-white/78">
         Email address
       </label>
@@ -79,6 +81,5 @@ export function HomeNewsletterSignup() {
           {message.text}
         </p>
       ) : null}
-    </form>
-  );
+    </form>);
 }

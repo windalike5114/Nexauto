@@ -1,8 +1,8 @@
-import { blobMediaAssets } from "@/lib/blob-media-assets";
-import type { WiperSet } from "@/lib/types";
+import { blobMediaAssets } from "@/src/interface/media";
+import type { WiperSet } from '@/src/domain/storefront';
 
 const mainWiperProductImage = blobMediaAssets.images.find((asset) => asset.name === "nexautowiper1")?.url ?? "";
 
-export function getWiperSetPreviewImage(_wiperSet: Pick<WiperSet, "driverLengthIn" | "passengerLengthIn">) {
-  return mainWiperProductImage;
+export function getWiperSetPreviewImage(wiperSet: Pick<WiperSet, "setType">): string {
+  return wiperSet.setType === "front_single" ? "/products/wiper-blade.png" : mainWiperProductImage;
 }
